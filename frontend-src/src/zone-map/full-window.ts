@@ -26,6 +26,8 @@ export const FULL_WINDOW_PANEL_MIN_PX = 120;
 /** The title row, the version notice and the row gaps above a stacked map,
  *  when the card has not measured them. */
 export const FULL_WINDOW_HEADER_PX = 64;
+/** How many splits the card tries before it pins the fit to the last. */
+export const FULL_WINDOW_SETTLE_PASSES = 4;
 /** The smallest map the window shows, as the card's height cap does. */
 export const FULL_WINDOW_MAP_MIN_PX = 240;
 /** How long the card waits for the popstate of its own history.back(). */

@@ -305,6 +305,7 @@ import { formatDistance, formatHold, formatSize, zoneSize } from './format';
 import {
   FULL_WINDOW_BACK_MS,
   FULL_WINDOW_HEADER_PX,
+  FULL_WINDOW_SETTLE_PASSES,
   ICON_CLOSE,
   ICON_COLLAPSE,
   ICON_EXPAND,
@@ -981,6 +982,7 @@ export class ZoneMapCard extends HTMLElement {
     this._fullLayout = null;
     this._fullParts = null;
     this._fullBox = null;
+    this._fullSettling = false;
     this._cardMapWidth = 0;
     this._savedScrollY = 0;
     this._savedHtml = null;
@@ -10148,7 +10150,7 @@ export class ZoneMapCard extends HTMLElement {
     this._aspect = aspect;
     // A refit (a new rotation, a zone drawn past the edge) can change the
     // shape of an expanded map, and so how the window is split.
-    if (reshaped && this._fullWindow) this._scheduleFullLayout();
+    if (reshaped && this._fullWindow && !this._fullSettling) this._scheduleFullLayout();
   }
 
   /**
@@ -10920,25 +10922,21 @@ export class ZoneMapCard extends HTMLElement {
     const header =
       (root.querySelector('.title-row')?.getBoundingClientRect().height || 0) +
       (root.getElementById('versionNotice')?.getBoundingClientRect().height || 0);
-    const layout = fullWindowLayout({
-      width: size.width,
-      height: size.height,
-      aspect: this._aspect,
-      // The title row and the notice, and the grid's three 8 px row gaps.
-      headerPx: header > 0 ? header + 24 : FULL_WINDOW_HEADER_PX,
-      cardMapWidth: this._cardMapWidth,
-    });
-    this._fullLayout = layout;
+    const split = () =>
+      fullWindowLayout({
+        width: size.width,
+        height: size.height,
+        aspect: this._aspect,
+        // The title row and the notice, and the grid's three 8 px row gaps.
+        headerPx: header > 0 ? header + 24 : FULL_WINDOW_HEADER_PX,
+        cardMapWidth: this._cardMapWidth,
+      });
+    let redraw = force;
+    if (this._settleFullLayout(split)) redraw = true;
+    const layout = this._fullLayout;
     container.dataset.layout = layout.layout;
     container.style.setProperty('--zm-full-width', `${layout.mapWidth}px`);
     container.style.setProperty('--zm-side-width', `${layout.sideWidth}px`);
-    // A new window size refits; a refit's own reshape refits once.
-    if (force || box) this._fullRefits = 0;
-    let redraw = force;
-    if ((this._fullRefits ?? 0) < 2 && this._refitForWidth()) {
-      this._fullRefits = (this._fullRefits ?? 0) + 1;
-      redraw = true;
-    }
     // One layout read, after the width is set: the store follows it.
     const cssWidth = this.canvas?.getBoundingClientRect?.().width;
     if (cssWidth > 0 && cssWidth !== this._cssMapWidth) {
@@ -10954,6 +10952,44 @@ export class ZoneMapCard extends HTMLElement {
       redraw = true;
     }
     if (redraw) this.drawGrid();
+  }
+
+  /**
+   * Split the window (`split`) and fit a ceiling strip to the map width
+   * that split shows, in turn, until both agree: the fit depends on the
+   * width and the split on the fitted shape. Where they take turns (beside
+   * for one fit, stacked for the other), the map stays beside its panel,
+   * which stacked would leave too little room. Ends with the grid fitted
+   * for _fullLayout.mapWidth. Returns whether the grid was refitted.
+   */
+  _settleFullLayout(split) {
+    const key = (layout) => `${layout.layout}:${layout.mapWidth}`;
+    let layout = split();
+    this._fullLayout = layout;
+    const seen = [key(layout)];
+    let refitted = false;
+    // A refit's reshape is laid out here, not later.
+    this._fullSettling = true;
+    try {
+      while (this._refitForWidth()) {
+        refitted = true;
+        const next = split();
+        if (key(next) === key(layout)) break;
+        const turns = seen.includes(key(next)) || seen.length >= FULL_WINDOW_SETTLE_PASSES;
+        if (turns && !(next.layout === 'side' && layout.layout === 'stacked')) break;
+        layout = next;
+        this._fullLayout = layout;
+        seen.push(key(layout));
+        if (turns) {
+          // Pinned: one last fit, no new split.
+          this._refitForWidth();
+          break;
+        }
+      }
+    } finally {
+      this._fullSettling = false;
+    }
+    return refitted;
   }
 
   /** Lay the expanded map out again on the next frame, once however many

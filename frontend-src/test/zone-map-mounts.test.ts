@@ -809,6 +809,78 @@ describe("the fitted map on High and Ceiling", () => {
     card.remove();
   });
 
+  /** Expand a ceiling strip turned `rotation` degrees in a window. */
+  async function expandStrip(rotation: number, width: number, height: number, cardMap: number) {
+    const hass = hassOf({ payload: { ...CEILING, rotation_deg: rotation } });
+    const card = await mount(hass);
+    document.body.appendChild(card);
+    card._cssMapWidth = cardMap;
+    card._refitAndDraw();
+    card._fullContentBox = () => ({ width, height });
+    card._openFullWindow();
+    const title = card.shadowRoot.querySelector(".title-row");
+    vi.spyOn(title, "getBoundingClientRect").mockImplementation(() => ({ height: 70 }) as DOMRect);
+    card._cardMapWidth = cardMap;
+    card._layoutFullWindow({ box: { width, height } });
+    for (let frame = 0; frame < 8; frame += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      if (!card._fullFrame) break;
+    }
+    return { card, hass };
+  }
+
+  /** CSS px between the strip's far edge and the map's bottom edge. */
+  function underStrip(card: any) {
+    const far = Math.max(...card._footprintMapPoints().map((p: any) => p.y));
+    return (card.yMax - far) * (card._fullLayout.mapWidth / (card.xMax - card.xMin));
+  }
+
+  it.each([
+    [60, 500, 900, 466],
+    [75, 520, 920, 486],
+    [-120, 480, 854, 446],
+    [105, 540, 960, 506],
+  ])("fits an expanded strip turned %i to the map width shown at %ix%i", async (rotation, width, height, cardMap) => {
+    const { card } = await expandStrip(rotation, width, height, cardMap);
+    expect(card._fullFrame).toBeFalsy();
+    expect(card._fitWidthSeen).toBe(card._fullLayout.mapWidth);
+    expect(underStrip(card)).toBeGreaterThanOrEqual(76 - 1);
+    const spanX = card.xMax - card.xMin;
+    expect((card.yMax - card.yMin) / spanX).toBeLessThanOrEqual(1.5 + 1e-9);
+    // Laid out again, nothing moves.
+    const settled = { ...card._fullLayout, yMax: card.yMax, xMax: card.xMax, xMin: card.xMin };
+    card._layoutFullWindow();
+    card._layoutFullWindow({ box: { width, height } });
+    expect({ ...card._fullLayout, yMax: card.yMax, xMax: card.xMax, xMin: card.xMin }).toEqual(settled);
+    card._closeFullWindow({ reason: "user" });
+    card.remove();
+  });
+
+  it("settles an expanded strip the same way from either fit", async () => {
+    // The fit and the split take turns here: beside wins.
+    const { card, hass } = await expandStrip(75, 520, 920, 486);
+    expect(card._fullLayout).toMatchObject({ layout: "side", mapWidth: 204 });
+    // Turned away and back, starting from the other shape.
+    push(card, hass, { rotation_deg: 0 });
+    card._layoutFullWindow();
+    expect(card._fitWidthSeen).toBe(card._fullLayout.mapWidth);
+    push(card, hass, { rotation_deg: 75 });
+    card._layoutFullWindow();
+    expect(card._fullLayout).toMatchObject({ layout: "side", mapWidth: 204 });
+    expect(card._fitWidthSeen).toBe(204);
+    expect(underStrip(card)).toBeGreaterThanOrEqual(76 - 1);
+    card._closeFullWindow({ reason: "user" });
+    card.remove();
+  });
+
+  it.each([0, 90])("keeps an expanded strip turned %i fitted to its width at 500x900", async (rotation) => {
+    const { card } = await expandStrip(rotation, 500, 900, 466);
+    expect(card._fitWidthSeen).toBe(card._fullLayout.mapWidth);
+    expect(underStrip(card)).toBeGreaterThanOrEqual(76 - 1);
+    card._closeFullWindow({ reason: "user" });
+    card.remove();
+  });
+
   it("leaves the buttons room at the width the height cap shows a turned strip", async () => {
     const tall = window.innerHeight;
     try {
