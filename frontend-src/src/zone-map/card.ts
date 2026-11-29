@@ -3709,12 +3709,7 @@ export class ZoneMapCard extends HTMLElement {
     this._renderMountDetails();
   }
 
-  /**
-   * Whether a typed height earns the out of range note: it was clamped
-   * (`rounded` mm to `mm`), and is not the limit as the field shows it. In
-   * feet the limits show to 0.1 ft, so 1200 mm reads 3.9 ft, which is
-   * 1189 mm when typed back.
-   */
+  /** Clamped, and not the limit as shown. */
   _heightOutOfRange(value, rounded, mm) {
     if (mm === rounded) return false;
     const decimals = this._unitFamily(this._displayUnit()) === 'ft' ? 1 : 2;
@@ -8596,8 +8591,7 @@ export class ZoneMapCard extends HTMLElement {
     ctx.restore();
   }
 
-  /** Raw cells on a corrected mount: each corner moved alone. The row
-   *  `wallRow` (wallLineCells) starts at the wall line. */
+  /** Raw cells on a corrected mount: each corner moved alone. */
   _drawBentCells(ctx, groups, rgb, toPixels, wallRow) {
     ctx.save();
     groups.forEach(({ alpha, cells }) => {
@@ -8605,6 +8599,7 @@ export class ZoneMapCard extends HTMLElement {
       ctx.beginPath();
       cells.forEach(([ix, iy]) => {
         const x0 = ix * CELL_MM;
+        // The wall-line row starts at the wall.
         const y0 = iy === wallRow ? 0 : iy * CELL_MM;
         const y1 = (iy + 1) * CELL_MM;
         const corners = [
@@ -10971,14 +10966,7 @@ export class ZoneMapCard extends HTMLElement {
     if (redraw) this.drawGrid();
   }
 
-  /**
-   * Split the window (`split`) and fit a ceiling strip to the map width
-   * that split shows, in turn, until both agree: the fit depends on the
-   * width and the split on the fitted shape. Where they take turns (beside
-   * for one fit, stacked for the other), the map stays beside its panel,
-   * which stacked would leave too little room. Ends with the grid fitted
-   * for _fullLayout.mapWidth. Returns whether the grid was refitted.
-   */
+  /** Fit and split in turn until they agree. */
   _settleFullLayout(split) {
     const key = (layout) => `${layout.layout}:${layout.mapWidth}`;
     let layout = split();
@@ -10993,7 +10981,10 @@ export class ZoneMapCard extends HTMLElement {
         const next = split();
         if (key(next) === key(layout)) break;
         const turns = seen.includes(key(next)) || seen.length >= FULL_WINDOW_SETTLE_PASSES;
-        if (turns && !(next.layout === 'side' && layout.layout === 'stacked')) break;
+        // Taking turns: beside wins, then the narrower map.
+        const pin =
+          next.layout === layout.layout ? next.mapWidth < layout.mapWidth : next.layout === 'side';
+        if (turns && !pin) break;
         layout = next;
         this._fullLayout = layout;
         seen.push(key(layout));

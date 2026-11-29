@@ -241,7 +241,7 @@ describe("High and Ceiling settings", () => {
   });
 
   it.each([
-    // Feet: each limit as the field and the note show it.
+    // Feet: each limit as shown.
     [true, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "3.9", 1200, true],
     [true, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "13.1", 3990, true],
     [true, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "3.8", 1200, false],
@@ -269,7 +269,7 @@ describe("High and Ceiling settings", () => {
     [false, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "1.99", 2000, false],
     [false, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "4.01", 4000, false],
   ])(
-    "feet %s on %o: %s typed %s saves %s mm (%i), in range %s",
+    "feet %s on %o: %s (%s) %s typed %s saves %i mm, in range %s",
     async (feet, payload, input, note, key, text, mm, inRange) => {
       const hass = hassOf({ feet, payload });
       const card = await mount(hass);
@@ -495,7 +495,7 @@ describe("where targets are drawn", () => {
     expect(points[2][1]).toBeCloseTo(card.valueToPixels(floor((iy + 1) * CELL_MM), "y"), 6);
   });
 
-  /** A canvas context that records each filled path's alpha and points. */
+  /** A canvas context recording each fill's alpha and points. */
   function paintRecorder() {
     const fills: { alpha: number; quads: number[][][] }[] = [];
     let quads: number[][][] = [];
@@ -533,7 +533,7 @@ describe("where targets are drawn", () => {
     expect(card._mountInfo().geom.dz_mm).toBe(dz);
     const { ctx, fills } = paintRecorder();
     const grid = new CellGrid();
-    // Nearer than the drop: the dot is on the wall line.
+    // Nearer than the drop: on the wall line.
     grid.add(10, 1010, 500);
     grid.add(10, 410, 100);
     // Out on the floor, far less time.
@@ -544,13 +544,13 @@ describe("where targets are drawn", () => {
     const wall = quads.find(({ quad }) => Math.abs(quad[0][0] - card.valueToPixels(0, "x")) < 1e-6)!;
     expect(wall).toBeTruthy();
     expect(quadArea(wall.quad)).toBeGreaterThan(1);
-    // From the wall line out to the row's far edge, room side.
+    // Wall line to the row's far edge.
     const far = side * Math.sqrt(((row + 1) * CELL_MM) ** 2 - dz * dz);
     expect(wall.quad[0][1]).toBeCloseTo(card.valueToPixels(0, "y"), 6);
     expect(wall.quad[1][1]).toBeCloseTo(card.valueToPixels(0, "y"), 6);
     expect(wall.quad[2][1]).toBeCloseTo(card.valueToPixels(far, "y"), 6);
     expect(wall.quad[2][0]).toBeCloseTo(card.valueToPixels(CELL_MM, "x"), 6);
-    // Both cells under the drop count, and it is the strongest.
+    // Both cells under the drop count.
     expect(wall.alpha).toBe(0.5);
     const floor = quads.find((entry) => entry !== wall)!;
     expect(floor.alpha).toBeGreaterThan(0.06);
@@ -560,23 +560,18 @@ describe("where targets are drawn", () => {
     expect(grid.size).toBe(3);
   });
 
-  it("scales a floor cell's alpha by painted cells alone under the drop", async () => {
+  it.each([5, 1000])("gives the strongest alpha to a painted cell with %i under the drop", async (under) => {
     const card = await mount(hassOf({ payload: CEILING }));
-    const alphaOf = (under: number) => {
-      const { ctx, fills } = paintRecorder();
-      const grid = new CellGrid();
-      grid.add(410, 3010, 20);
-      grid.add(810, 3010, 2);
-      if (under) grid.add(10, 1010, under);
-      card._drawCells(ctx, grid, "0, 0, 0");
-      return fills.map((fill) => fill.alpha);
-    };
-    // Nothing under the radar: the busiest floor cell is the strongest.
-    expect(Math.max(...alphaOf(0))).toBe(0.5);
-    // A little time under the radar leaves it so.
-    const alphas = alphaOf(5);
-    expect(alphas).toHaveLength(3);
-    expect(Math.max(...alphas)).toBe(0.5);
+    const { ctx, fills } = paintRecorder();
+    const grid = new CellGrid();
+    grid.add(410, 3010, 20);
+    grid.add(810, 3010, 2);
+    grid.add(10, 1010, under);
+    card._drawCells(ctx, grid, "0, 0, 0");
+    const quads = fills.flatMap((fill) => fill.quads.map((quad) => ({ alpha: fill.alpha, quad })));
+    expect(quads).toHaveLength(3);
+    quads.forEach(({ quad }) => expect(quadArea(quad)).toBeGreaterThan(1));
+    expect(Math.max(...quads.map(({ alpha }) => alpha))).toBe(0.5);
   });
 
   it("leaves a wall mount's cells square where they were binned", async () => {
@@ -947,8 +942,8 @@ describe("the fitted map on High and Ceiling", () => {
   });
 
   /** Expand a ceiling strip turned `rotation` degrees in a window. */
-  async function expandStrip(rotation: number, width: number, height: number, cardMap: number) {
-    const hass = hassOf({ payload: { ...CEILING, rotation_deg: rotation } });
+  async function expandStrip(rotation: number, width: number, height: number, cardMap: number, feet = false) {
+    const hass = hassOf({ feet, payload: { ...CEILING, rotation_deg: rotation } });
     const card = await mount(hass);
     document.body.appendChild(card);
     card._cssMapWidth = cardMap;
@@ -966,7 +961,7 @@ describe("the fitted map on High and Ceiling", () => {
     return { card, hass };
   }
 
-  /** CSS px between the strip's far edge and the map's bottom edge. */
+  /** CSS px under the strip's far edge. */
   function underStrip(card: any) {
     const far = Math.max(...card._footprintMapPoints().map((p: any) => p.y));
     return (card.yMax - far) * (card._fullLayout.mapWidth / (card.xMax - card.xMin));
@@ -1006,6 +1001,27 @@ describe("the fitted map on High and Ceiling", () => {
     expect(card._fullLayout).toMatchObject({ layout: "side", mapWidth: 204 });
     expect(card._fitWidthSeen).toBe(204);
     expect(underStrip(card)).toBeGreaterThanOrEqual(76 - 1);
+    card._closeFullWindow({ reason: "user" });
+    card.remove();
+  });
+
+  it.each([
+    [false, -105, 1000, 840, 766],
+    [false, 120, 1000, 360, 766],
+    [true, -105, 960, 800, 766],
+  ])("keeps a strip turned while expanded inside the window (feet %s, %i at %ix%i)", async (feet, rotation, width, height, cardMap) => {
+    const tallOf = (card: any) => (card._fullLayout.mapWidth * (card.yMax - card.yMin)) / (card.xMax - card.xMin);
+    const fresh = await expandStrip(rotation, width, height, cardMap, feet);
+    const want = { ...fresh.card._fullLayout };
+    expect(tallOf(fresh.card)).toBeLessThanOrEqual(height);
+    fresh.card._closeFullWindow({ reason: "user" });
+    fresh.card.remove();
+    const { card, hass } = await expandStrip(0, width, height, cardMap, feet);
+    push(card, hass, { rotation_deg: rotation });
+    card._layoutFullWindow();
+    expect(card._fullLayout).toEqual(want);
+    expect(card._fitWidthSeen).toBe(card._fullLayout.mapWidth);
+    expect(tallOf(card)).toBeLessThanOrEqual(height);
     card._closeFullWindow({ reason: "user" });
     card.remove();
   });

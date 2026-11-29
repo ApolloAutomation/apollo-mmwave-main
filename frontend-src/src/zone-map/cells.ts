@@ -5,16 +5,11 @@
  * Cells are in the raw sensor frame (unit converted, not rotated), so the
  * card draws each one's four corners through the same rotation and flip as
  * the live dots, and the paint follows a rotation change.
- *
- * On a High or Ceiling LD2450 a reading nearer than the drop to the person
- * lands on the wall line, so the rows of cells under the drop have no depth
- * on the floor. wallLineCells adds them into the first row that has, and
- * the card paints that row from the wall line out.
  */
 
 export const CELL_MM = 200;
 
-/** The wall-line row is at least this share of a cell deep on the floor. */
+/** Least floor depth of the wall-line row, in cells. */
 const WALL_ROW_MIN_DEPTH = 0.5;
 
 /** The faintest and strongest cell, as fill alpha. */
@@ -86,13 +81,7 @@ export class CellGrid {
   }
 }
 
-/**
- * The first row of cells that a drop of `dzMm` leaves some depth on the
- * floor: its far edge, moved to the floor (sqrt(y^2 - dz^2)), is at least
- * WALL_ROW_MIN_DEPTH of a cell out from the wall line. Every row before it
- * lands on the wall line whole, or as a sliver too thin to see. 0 when
- * there is no drop.
- */
+/** First row with depth on the floor. */
 export function wallLineRow(dzMm: number, cellMm = CELL_MM): number {
   if (!(dzMm > 0) || !Number.isFinite(dzMm) || !(cellMm > 0)) return 0;
   let row = Math.floor(dzMm / cellMm);
@@ -101,14 +90,7 @@ export function wallLineRow(dzMm: number, cellMm = CELL_MM): number {
   return row;
 }
 
-/**
- * `grid` as it is painted under a drop of `dzMm`: the cells of the rows
- * that land on the wall line (wallLineRow, and their twins behind the
- * radar) added into the wall-line row of the same column, so time spent
- * right under the radar shows there and the strongest cell is one that is
- * painted. `row` is that row, painted from the wall line out. The grid
- * itself is returned when there is no drop.
- */
+/** Rows under the drop added into the wall-line row. */
 export function wallLineCells(grid: CellGrid, dzMm: number): { grid: CellGrid; row: number } {
   const cell = grid.cellMm;
   const row = wallLineRow(dzMm, cell);

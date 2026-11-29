@@ -187,11 +187,11 @@ describe("bucketCells", () => {
 
 describe("cells under the drop of a High or Ceiling mount", () => {
   it("finds the first row with depth on the floor", () => {
-    // 1200 mm: the row from 1200 to 1400 reaches 721 mm out.
+    // 1200 mm: row 6 reaches 721 mm out.
     expect(wallLineRow(1200)).toBe(6);
-    // 1700 mm: the row from 1600 to 1800 reaches 592 mm out.
+    // 1700 mm: row 8 reaches 592 mm out.
     expect(wallLineRow(1700)).toBe(8);
-    // 1799 mm: that row is a 60 mm sliver, so the next one.
+    // 1799 mm: row 8 is a sliver.
     expect(wallLineRow(1799)).toBe(9);
     expect(wallLineRow(100)).toBe(0);
     expect(wallLineRow(0)).toBe(0);
