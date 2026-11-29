@@ -240,6 +240,47 @@ describe("High and Ceiling settings", () => {
     expect($(card, "mountHeightNote").hidden).toBe(false);
   });
 
+  it.each([
+    // Feet: each limit as the field and the note show it.
+    [true, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "3.9", 1200, true],
+    [true, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "13.1", 3990, true],
+    [true, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "3.8", 1200, false],
+    [true, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "13.2", 4000, false],
+    [true, HIGH, "personHeightInput", "personHeightNote", "target_height_mm", "6.6", 2000, true],
+    [true, HIGH, "personHeightInput", "personHeightNote", "target_height_mm", "0.0", 0, true],
+    [true, HIGH, "personHeightInput", "personHeightNote", "target_height_mm", "6.7", 2000, false],
+    [true, HIGH, "personHeightInput", "personHeightNote", "target_height_mm", "-0.1", 0, false],
+    [true, CEILING, "personHeightInput", "personHeightNote", "target_height_mm", "6.6", 2000, true],
+    [true, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "6.6", 2010, true],
+    [true, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "13.1", 3990, true],
+    [true, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "6.5", 2000, false],
+    [true, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "13.2", 4000, false],
+    // Meters: the limits type back exactly.
+    [false, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "1.20", 1200, true],
+    [false, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "4.00", 4000, true],
+    [false, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "1.19", 1200, false],
+    [false, HIGH, "mountHeightInput", "mountHeightNote", "mount_height_mm", "4.01", 4000, false],
+    [false, HIGH, "personHeightInput", "personHeightNote", "target_height_mm", "2.00", 2000, true],
+    [false, HIGH, "personHeightInput", "personHeightNote", "target_height_mm", "0.00", 0, true],
+    [false, HIGH, "personHeightInput", "personHeightNote", "target_height_mm", "2.01", 2000, false],
+    [false, HIGH, "personHeightInput", "personHeightNote", "target_height_mm", "-0.01", 0, false],
+    [false, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "2.00", 2000, true],
+    [false, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "4.00", 4000, true],
+    [false, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "1.99", 2000, false],
+    [false, CEILING, "ceilingHeightInput", "ceilingRangeNote", "ceiling_height_mm", "4.01", 4000, false],
+  ])(
+    "feet %s on %o: %s typed %s saves %s mm (%i), in range %s",
+    async (feet, payload, input, note, key, text, mm, inRange) => {
+      const hass = hassOf({ feet, payload });
+      const card = await mount(hass);
+      type(card, input, text);
+      expect(writes(hass)).toEqual([{ device_id: DEV, [key]: mm }]);
+      expect($(card, note).hidden).toBe(inRange);
+      // The limit named by the field is the one typed.
+      if (inRange) expect($(card, input).value).toBe(text);
+    },
+  );
+
   it("saves the person height in feet as mm", async () => {
     const hass = hassOf({ feet: true, payload: CEILING });
     const card = await mount(hass);

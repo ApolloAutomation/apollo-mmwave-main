@@ -3637,7 +3637,7 @@ export class ZoneMapCard extends HTMLElement {
     const factor = this._unitFamily(this._displayUnit()) === 'ft' ? LENGTH_UNITS.ft : LENGTH_UNITS.m;
     const rounded = Math.round((value * factor) / 10) * 10;
     const mm = Math.min(field.max, Math.max(field.min, rounded));
-    this._fieldNotes[key] = mm !== rounded;
+    this._fieldNotes[key] = this._heightOutOfRange(value, rounded, mm);
     await this._saveMountSetting(key, field.stored, mm === field.fallback ? null : mm, mm);
   }
 
@@ -3707,6 +3707,18 @@ export class ZoneMapCard extends HTMLElement {
       this._trackerChanged();
     }
     this._renderMountDetails();
+  }
+
+  /**
+   * Whether a typed height earns the out of range note: it was clamped
+   * (`rounded` mm to `mm`), and is not the limit as the field shows it. In
+   * feet the limits show to 0.1 ft, so 1200 mm reads 3.9 ft, which is
+   * 1189 mm when typed back.
+   */
+  _heightOutOfRange(value, rounded, mm) {
+    if (mm === rounded) return false;
+    const decimals = this._unitFamily(this._displayUnit()) === 'ft' ? 1 : 2;
+    return value.toFixed(decimals) !== this._heightInUnit(mm);
   }
 
   /** A length in the map's m / ft family: "2.70" m or "8.9" ft. */
@@ -3795,7 +3807,7 @@ export class ZoneMapCard extends HTMLElement {
     const factor = this._unitFamily(this._displayUnit()) === 'ft' ? LENGTH_UNITS.ft : LENGTH_UNITS.m;
     const rounded = Math.round((value * factor) / 10) * 10;
     const mm = Math.min(CEILING_HEIGHT.maxMm, Math.max(CEILING_HEIGHT.minMm, rounded));
-    this._heightNote = mm !== rounded;
+    this._heightNote = this._heightOutOfRange(value, rounded, mm);
     const deviceId = this.deviceId;
     const stored = mm === CEILING_HEIGHT.defaultMm ? null : mm;
     const token = this._beginSave('ceiling_height_mm', this._storedHeightMm);
