@@ -162,13 +162,13 @@ Copy the URLs from the warning exactly and add each one once, as a module:
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /apollo_mmwave/apollo-radar-tuning.js?v=2.5.2
+    - url: /apollo_mmwave/apollo-radar-tuning.js?v=2.5.3
       type: module
-    - url: /apollo_mmwave/apollo-radar-zone-map-card.js?v=2.5.2
+    - url: /apollo_mmwave/apollo-radar-zone-map-card.js?v=2.5.3
       type: module
 ```
 
-The `?v=` is the integration version, such as `?v=2.5.2`, and nothing else,
+The `?v=` is the integration version, such as `?v=2.5.3`, and nothing else,
 so a bundle's URL changes only when the version does. After every upgrade,
 replace each row's URL with the new one from the warning instead of adding a
 second row. An out-of-date row makes the browser run the bundle twice, once
@@ -186,7 +186,7 @@ Any signed-in user can ask, so the check works for everyone. When the two
 differ, the card says so (the versions here are examples):
 
 - **The page runs older cards:** "Apollo mmWave Dashboard was updated to
-  2.5.3, but this page still runs 2.5.2." (a page from 2.4.1 or earlier
+  2.5.4, but this page still runs 2.5.3." (a page from 2.4.1 or earlier
   says "Apollo mmWave was updated to ...") with a **Reload** button, and
   under it "In the Home Assistant app, if Reload does not help, close the
   app fully and open it again." If the app still shows the old cards after
@@ -195,8 +195,8 @@ differ, the card says so (the versions here are examples):
     cache**.
   - iPhone and iPad: **Settings → Companion app → Debugging → Clear web view
     cache**.
-- **The page runs newer cards:** "Apollo mmWave Dashboard 2.5.2 is
-  installed, but Home Assistant still runs 2.5.1. Restart Home Assistant to
+- **The page runs newer cards:** "Apollo mmWave Dashboard 2.5.3 is
+  installed, but Home Assistant still runs 2.5.2. Restart Home Assistant to
   finish updating." There is no button: restart Home Assistant (Settings →
   System, the power icon in the top right).
 
@@ -1254,7 +1254,10 @@ names creates that zone, so the name sticks, and a name you are typing is
 kept when the card receives an update from elsewhere.
 
 **Map settings**, at the bottom of the card, opens the map's options:
-**Cone rotation** (see [Map units and size](#map-units-and-size)), **Flip
+**Mounted on** with the heights and other settings of the mount chosen (see
+[Mounting: Wall, High or Ceiling](#mounting-wall-high-or-ceiling)),
+**Cone rotation**, which is **Map rotation** on Ceiling (see
+[Map units and size](#map-units-and-size)), **Flip
 the map left to right (display only)** (see
 [What the map shows](#what-the-map-shows)), **Movement history** (see
 [Movement history](#movement-history)), a line that says which target
@@ -1400,11 +1403,43 @@ drew outside it. It fits again when you let go of the slider. A caption at
 the edge of that area reads "Radar range 6 m (20 ft), 120°". The map can be
 wider than it is tall, and the radar stays at the edge it is mounted on.
 
+That is the map on **Wall**. The other mounts (see
+[Mounting: Wall, High or Ceiling](#mounting-wall-high-or-ceiling)) fit what
+they cover instead:
+
+- **High.** The map fits the covered area drawn in place of the cone, and
+  the caption reads, for example, "Coverage 0.6 m to 5.9 m out".
+- **Ceiling, LD2450.** The map fits the strip the radar covers, so it is
+  short and wide, with room under the strip for the buttons in the map's
+  bottom corners. With **Map rotation** turned near 90 degrees the strip
+  runs down the map, and the map is taller than wide, at most 1.5 times its
+  width. The map fits again when the mount, the ceiling height or the
+  person height changes, when you let go of the rotation slider, when the
+  card's width changes, and when **Expand** opens, closes or its window
+  changes size.
+- **Ceiling, LD2460.** The map is a square with the radar in the middle,
+  and the caption starts "Coverage" and ends "around the radar".
+
 Set **Cone rotation** under **Map settings** to match how the sensor is
 mounted. The hint under the slider reads "Mount the sensor first, then set
 this. Zones match the room only while the sensor stays mounted that way."
 Nothing on the radar tells the map how it is mounted, so a sensor that is
 turned or picked up after you drew zones moves the room under them.
+
+On **Ceiling**, for an LD2450 and an LD2460 alike, the same slider is named
+**Map rotation**, and the card's wording follows:
+
+- The hint under the slider reads "Turn the map until its grid lines up
+  with the room's walls. Zones match the room only while the sensor stays
+  mounted that way."
+- The hint under **Flip the map left to right (display only)** reads "Turn
+  this on if a dot moves the opposite way from you as you walk."
+- Locking and unlocking the map answer "Drawing and map rotation locked.
+  Unlock the map to change them." and "Drawing and map rotation unlocked.
+  You can edit zones now.", and a try on the locked slider shows "Map
+  rotation is locked. Press Locked on the map to change it."
+
+Wherever this page says Cone rotation, read Map rotation on a ceiling map.
 
 The map fills the card's width, and on the dashboard at /apollo-mmwave its
 column is twice as wide on a wide screen. It is never taller than the
@@ -1545,8 +1580,8 @@ How a hold works:
 - It turns off at once instead when everyone who was inside is accounted
   for, by either of two rules:
   - **Walked out.** The radar lost them while they were walking near the
-    zone's edge or the edge of the radar's view (taken as 6 m and 120
-    degrees): within 0.3 m, plus as far ahead as their speed carries them
+    zone's edge or the edge of the radar's view (see below for where that
+    is): within 0.3 m, plus as far ahead as their speed carries them
     from the radar's last report of them until it lost them and 0.75
     seconds more, up to 1.5 m. An edge behind or beside them counts only
     within 0.3 m. Someone seen in the zone for under about 1.2 seconds
@@ -1558,6 +1593,14 @@ How a hold works:
     second since its last report of them, counting at most 1.2 seconds
     before the zone emptied. A target the radar was already tracking
     elsewhere when the zone emptied counts only within 0.6 m.
+- The edge of the radar's view depends on how the radar is mounted (see
+  [Mounting: Wall, High or Ceiling](#mounting-wall-high-or-ceiling)). On
+  **Wall** it is taken as 6 m and 120 degrees. For an LD2450 on **High** or
+  **Ceiling** it is the edge of the covered area drawn on the map, except
+  where that edge runs along the wall line: nobody walks out through the
+  wall, or across the line under a ceiling radar, so someone standing right
+  under it is not at an edge. For an LD2460 on a ceiling it is the circle
+  under the radar, up to 4 m out, that **Ceiling height** sets.
 - Walking out of a zone into the room turns it off within about 3 seconds,
   usually as soon as the radar reports you outside it. Walking out of the
   radar's view, or through a doorway at the zone's edge, turns it off at

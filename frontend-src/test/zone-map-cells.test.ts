@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { CELL_MM, CellGrid, bucketCells, cellAlpha } from "../src/zone-map/cells";
+import { CELL_MM, CellGrid, bucketCells, cellAlpha, wallLineCells, wallLineRow } from "../src/zone-map/cells";
 
 /** The grid's cells as "ix,iy" -> value, for order-free comparison. */
 function cells(grid: CellGrid): Record<string, number> {
@@ -182,5 +182,65 @@ describe("bucketCells", () => {
 
   it("returns no groups for an empty grid", () => {
     expect(bucketCells(new CellGrid())).toEqual([]);
+  });
+});
+
+describe("cells under the drop of a High or Ceiling mount", () => {
+  it("finds the first row with depth on the floor", () => {
+    // 1200 mm: row 6 reaches 721 mm out.
+    expect(wallLineRow(1200)).toBe(6);
+    // 1700 mm: row 8 reaches 592 mm out.
+    expect(wallLineRow(1700)).toBe(8);
+    // 1799 mm: row 8 is a sliver.
+    expect(wallLineRow(1799)).toBe(9);
+    expect(wallLineRow(100)).toBe(0);
+    expect(wallLineRow(0)).toBe(0);
+    expect(wallLineRow(NaN)).toBe(0);
+    expect(wallLineRow(-500)).toBe(0);
+  });
+
+  it("adds the rows under the drop into the wall-line row of their column", () => {
+    const grid = new CellGrid();
+    grid.add(10, 100, 5);
+    grid.add(10, 1500, 7);
+    grid.add(10, 1650, 1);
+    grid.add(10, -900, 2);
+    grid.add(-350, 1000, 4);
+    grid.add(10, 2500, 3);
+    const { grid: painted, row } = wallLineCells(grid, 1700);
+    expect(row).toBe(8);
+    expect(cells(painted)).toEqual({ "0,8": 15, "-2,8": 4, "0,12": 3 });
+    expect(painted.max).toBe(15);
+    // The stored grid is left as it was.
+    expect(grid.size).toBe(6);
+    expect(grid.max).toBe(7);
+  });
+
+  it("scales alpha by a cell that is painted", () => {
+    const grid = new CellGrid();
+    grid.add(10, 1000, 1000);
+    grid.add(10, 3000, 30);
+    grid.add(410, 3000, 30);
+    const { grid: painted } = wallLineCells(grid, 1700);
+    const groups = bucketCells(painted);
+    expect(groups[groups.length - 1].cells).toEqual([[0, 8]]);
+    expect(groups[groups.length - 1].alpha).toBe(0.5);
+  });
+
+  it("returns the grid itself when there is no drop", () => {
+    const grid = new CellGrid();
+    grid.add(10, 100);
+    expect(wallLineCells(grid, 0)).toEqual({ grid, row: 0 });
+    expect(wallLineCells(grid, 0).grid).toBe(grid);
+  });
+
+  it("keeps a grid's own cell size", () => {
+    const grid = new CellGrid(500);
+    grid.add(10, 100);
+    grid.add(10, 1400);
+    const { grid: painted, row } = wallLineCells(grid, 1200);
+    expect(row).toBe(2);
+    expect(painted.cellMm).toBe(500);
+    expect(cells(painted)).toEqual({ "0,2": 2 });
   });
 });
