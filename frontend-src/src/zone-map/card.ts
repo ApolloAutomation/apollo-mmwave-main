@@ -25,7 +25,7 @@ import {
   RESTORE_SHAPE_MAX_ZONES,
   restoreShapes,
 } from './api';
-import { CELL_MM, CellGrid, bucketCells } from './cells';
+import { CELL_MM, CellGrid, bucketCells, wallLineCells } from './cells';
 import {
   ADD_ZONE_FIRST_TOAST,
   ADD_ZONE_LABEL,
@@ -8546,14 +8546,17 @@ export class ZoneMapCard extends HTMLElement {
    * canvas, worked out once per frame instead of once per corner.
    */
   _drawCells(ctx, grid, rgb) {
-    const groups = bucketCells(grid);
+    const dz = this._mountInfo().geom.dz_mm;
+    // Rows under the drop join the wall-line row.
+    const painted = dz !== null ? wallLineCells(grid, dz) : { grid, row: 0 };
+    const groups = bucketCells(painted.grid);
     if (!groups.length) return;
     const toPixels = (x, y) => {
       const m = this._toMap(x, y);
       return { x: this.valueToPixels(m.x, 'x'), y: this.valueToPixels(m.y, 'y') };
     };
-    if (this._mountInfo().geom.dz_mm !== null) {
-      this._drawBentCells(ctx, groups, rgb, toPixels);
+    if (dz !== null) {
+      this._drawBentCells(ctx, groups, rgb, toPixels, painted.row);
       return;
     }
     const origin = toPixels(0, 0);
@@ -8581,20 +8584,22 @@ export class ZoneMapCard extends HTMLElement {
     ctx.restore();
   }
 
-  /** Raw cells on a corrected mount: each corner moved alone. */
-  _drawBentCells(ctx, groups, rgb, toPixels) {
+  /** Raw cells on a corrected mount: each corner moved alone. The row
+   *  `wallRow` (wallLineCells) starts at the wall line. */
+  _drawBentCells(ctx, groups, rgb, toPixels, wallRow) {
     ctx.save();
     groups.forEach(({ alpha, cells }) => {
       ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
       ctx.beginPath();
       cells.forEach(([ix, iy]) => {
         const x0 = ix * CELL_MM;
-        const y0 = iy * CELL_MM;
+        const y0 = iy === wallRow ? 0 : iy * CELL_MM;
+        const y1 = (iy + 1) * CELL_MM;
         const corners = [
           toPixels(x0, y0),
           toPixels(x0 + CELL_MM, y0),
-          toPixels(x0 + CELL_MM, y0 + CELL_MM),
-          toPixels(x0, y0 + CELL_MM),
+          toPixels(x0 + CELL_MM, y1),
+          toPixels(x0, y1),
         ];
         corners.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
         ctx.closePath();

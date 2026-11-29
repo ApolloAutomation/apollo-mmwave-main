@@ -454,6 +454,102 @@ describe("where targets are drawn", () => {
     expect(points[2][1]).toBeCloseTo(card.valueToPixels(floor((iy + 1) * CELL_MM), "y"), 6);
   });
 
+  /** A canvas context that records each filled path's alpha and points. */
+  function paintRecorder() {
+    const fills: { alpha: number; quads: number[][][] }[] = [];
+    let quads: number[][][] = [];
+    const ctx = new Proxy({ fillStyle: "" } as any, {
+      get: (target, prop) => {
+        if (prop in target) return target[prop];
+        return (...a: number[]) => {
+          if (prop === "beginPath") quads = [];
+          if (prop === "moveTo") quads.push([a]);
+          if (prop === "lineTo") quads[quads.length - 1].push(a);
+          if (prop === "fill") fills.push({ alpha: Number(/, ([\d.]+)\)$/.exec(target.fillStyle)?.[1]), quads });
+        };
+      },
+      set: (target, prop, value) => ((target[prop] = value), true),
+    });
+    return { ctx, fills };
+  }
+
+  /** A quad's area in px, by the shoelace formula. */
+  function quadArea(quad: number[][]) {
+    return Math.abs(
+      quad.reduce((sum, [x, y], i) => {
+        const [nx, ny] = quad[(i + 1) % quad.length];
+        return sum + x * ny - nx * y;
+      }, 0) / 2,
+    );
+  }
+
+  it.each([
+    ["High", HIGH, 1200, 6, 1],
+    ["Ceiling", CEILING, 1700, 8, 1],
+    ["Ceiling with Flip room side", { ...CEILING, flip_room_side: true }, 1700, 8, -1],
+  ])("paints time spent under the radar on the wall line, on %s", async (_name, payload, dz, row, side) => {
+    const card = await mount(hassOf({ payload }));
+    expect(card._mountInfo().geom.dz_mm).toBe(dz);
+    const { ctx, fills } = paintRecorder();
+    const grid = new CellGrid();
+    // Nearer than the drop: the dot is on the wall line.
+    grid.add(10, 1010, 500);
+    grid.add(10, 410, 100);
+    // Out on the floor, far less time.
+    grid.add(410, 3010, 20);
+    card._drawCells(ctx, grid, "0, 0, 0");
+    const quads = fills.flatMap((fill) => fill.quads.map((quad) => ({ alpha: fill.alpha, quad })));
+    expect(quads).toHaveLength(2);
+    const wall = quads.find(({ quad }) => Math.abs(quad[0][0] - card.valueToPixels(0, "x")) < 1e-6)!;
+    expect(wall).toBeTruthy();
+    expect(quadArea(wall.quad)).toBeGreaterThan(1);
+    // From the wall line out to the row's far edge, room side.
+    const far = side * Math.sqrt(((row + 1) * CELL_MM) ** 2 - dz * dz);
+    expect(wall.quad[0][1]).toBeCloseTo(card.valueToPixels(0, "y"), 6);
+    expect(wall.quad[1][1]).toBeCloseTo(card.valueToPixels(0, "y"), 6);
+    expect(wall.quad[2][1]).toBeCloseTo(card.valueToPixels(far, "y"), 6);
+    expect(wall.quad[2][0]).toBeCloseTo(card.valueToPixels(CELL_MM, "x"), 6);
+    // Both cells under the drop count, and it is the strongest.
+    expect(wall.alpha).toBe(0.5);
+    const floor = quads.find((entry) => entry !== wall)!;
+    expect(floor.alpha).toBeGreaterThan(0.06);
+    expect(floor.alpha).toBeLessThan(0.5);
+    expect(quadArea(floor.quad)).toBeGreaterThan(1);
+    // The stored cells are untouched.
+    expect(grid.size).toBe(3);
+  });
+
+  it("scales a floor cell's alpha by painted cells alone under the drop", async () => {
+    const card = await mount(hassOf({ payload: CEILING }));
+    const alphaOf = (under: number) => {
+      const { ctx, fills } = paintRecorder();
+      const grid = new CellGrid();
+      grid.add(410, 3010, 20);
+      grid.add(810, 3010, 2);
+      if (under) grid.add(10, 1010, under);
+      card._drawCells(ctx, grid, "0, 0, 0");
+      return fills.map((fill) => fill.alpha);
+    };
+    // Nothing under the radar: the busiest floor cell is the strongest.
+    expect(Math.max(...alphaOf(0))).toBe(0.5);
+    // A little time under the radar leaves it so.
+    const alphas = alphaOf(5);
+    expect(alphas).toHaveLength(3);
+    expect(Math.max(...alphas)).toBe(0.5);
+  });
+
+  it("leaves a wall mount's cells square where they were binned", async () => {
+    const card = await mount(hassOf());
+    const { ctx, fills } = paintRecorder();
+    const grid = new CellGrid();
+    grid.add(10, 1010);
+    card._drawCells(ctx, grid, "0, 0, 0");
+    expect(fills).toHaveLength(1);
+    const [quad] = fills[0].quads;
+    expect(quad[0][1]).toBeCloseTo(card.valueToPixels(1000, "y"), 6);
+    expect(quad[2][1]).toBeCloseTo(card.valueToPixels(1200, "y"), 6);
+  });
+
   it("points the ceiling puck at the room side", async () => {
     const hass = hassOf({ payload: CEILING });
     const card = await mount(hass);
