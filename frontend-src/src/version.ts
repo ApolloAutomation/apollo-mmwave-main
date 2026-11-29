@@ -5,4 +5,4 @@
  */
 
 // Keep in sync with custom_components/apollo_mmwave/manifest.json.
-export const CARD_VERSION = "2.5.3";
+export const CARD_VERSION = "2.6.0";
