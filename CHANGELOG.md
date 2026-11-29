@@ -12,9 +12,10 @@ and everyday use are in [README.md](README.md) and
   on, and each browser remembers your choice per radar.
 - **The gates as a fan.** The map draws the radar's view as a fan from the
   sensor, one band per gate, each as deep as the gate really is, with a
-  scale in m or ft. Every band has two stripes: moving energy inside, still
-  energy outside. A stripe is faint below its threshold and solid above
-  it. The fan shows distance only, not direction.
+  scale in m or ft and the gate numbers inside the left edge. Every band
+  has two stripes: moving energy inside, still energy outside. A stripe is
+  faint below its threshold and solid above it. The fan shows distance
+  only, not direction.
 - **What holds presence on.** A pill reads "Presence on" or "Clear", and a
   line under the map names the gates above their thresholds, such as "Held
   on by: moving at gate 3, still at gate 3." Select a gate with a click, a

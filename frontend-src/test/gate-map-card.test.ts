@@ -147,6 +147,27 @@ describe("Chart / Map switch", () => {
     expect(card.shadowRoot!.querySelector("svg")!.getAttribute("aria-label")).toBe("LD2412 gate map");
   });
 
+  it("keeps the same buttons, and keyboard focus, across a switch", async () => {
+    const card = await mount(deviceHass(LD2410_PROFILE, MSR));
+    const [chart, map] = buttons(card);
+    const haCard = card.shadowRoot!.querySelector("ha-card");
+    map.focus();
+    expect(card.shadowRoot!.activeElement).toBe(map);
+    map.click();
+    await card.updateComplete;
+    expect(buttons(card)).toEqual([chart, map]);
+    expect(map.isConnected).toBe(true);
+    expect(card.shadowRoot!.querySelector("ha-card")).toBe(haCard);
+    expect(card.shadowRoot!.activeElement).toBe(map);
+    expect(map.getAttribute("aria-pressed")).toBe("true");
+    chart.focus();
+    chart.click();
+    await card.updateComplete;
+    expect(card.shadowRoot!.activeElement).toBe(chart);
+    expect(buttons(card)).toEqual([chart, map]);
+    expect(chart.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("has no switch on the device-not-found card", async () => {
     const h = deviceHass(LD2410_PROFILE, MSR);
     const card = await mount(h, { device_id: "gone" });
@@ -234,7 +255,7 @@ describe("map view", () => {
     expect(text(card, ".presence")).toBe("Presence on");
     expect(text(card, ".map-held")).toBe("Held on by: moving at gate 3, still at gate 3.");
     expect(text(card, ".map-readout")).toBe(SELECT_HINT);
-    expect(card.shadowRoot!.querySelector(".map-readout")!.getAttribute("aria-live")).toBe("polite");
+    expect(card.shadowRoot!.querySelector(".map-readout")!.hasAttribute("aria-live")).toBe(false);
     expect(text(card, ".map-legend")).toBe(
       "Moving over threshold Still over threshold Gate off Zone edge"
     );
@@ -292,6 +313,102 @@ describe("map view", () => {
     key(card.shadowRoot!.querySelector(".map-plot")!, "Escape");
     await card.updateComplete;
     expect(text(card, ".map-readout")).toBe(SELECT_HINT);
+  });
+
+  it("speaks a newly selected gate once, not every radar update", async () => {
+    const h = deviceHass(LD2410_PROFILE, MSR);
+    const card = await mapCard(h);
+    const region = card.shadowRoot!.querySelector(".map-announce")!;
+    expect(region.getAttribute("aria-live")).toBe("polite");
+    expect(text(card, ".map-announce")).toBe("");
+    standIn(card, 3).dispatchEvent(new FocusEvent("focusin", { bubbles: true, composed: true }));
+    await card.updateComplete;
+    const said = "moving 62 of 40 (over threshold), still 55 of 40 (over threshold).";
+    expect(text(card, ".map-announce")).toBe(said);
+
+    let spoken = 0;
+    const observer = new MutationObserver((records) => (spoken += records.length));
+    observer.observe(region, { childList: true, characterData: true, subtree: true });
+    const id = LD2410_PROFILE.entityMap(MSR).move_energy[3];
+    for (const value of ["70", "81", "64"]) {
+      card.hass = { ...h, states: { ...h.states, [id]: { ...h.states[id], state: value } } };
+      await card.updateComplete;
+    }
+    // The readout follows; the spoken text does not.
+    expect(text(card, ".map-readout")).toContain("moving 64 of 40");
+    expect(text(card, ".map-announce")).toBe(said);
+    // The same gate again says nothing new.
+    standIn(card, 3).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await card.updateComplete;
+    await Promise.resolve();
+    expect(spoken).toBe(0);
+
+    standIn(card, 5).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
+    await card.updateComplete;
+    expect(text(card, ".map-announce")).toBe("moving 5 of 40, still 5 of 40.");
+    card.shadowRoot!.querySelector(".map-plot")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true })
+    );
+    await card.updateComplete;
+    expect(text(card, ".map-announce")).toBe("");
+    observer.disconnect();
+  });
+
+  it("tracks the focused gate, so Escape leaves a focus ring to draw", async () => {
+    const card = await mapCard();
+    const state = card as unknown as { _focused?: number; _selected?: number };
+    const gate = standIn(card, 4);
+    gate.dispatchEvent(new FocusEvent("focusin", { bubbles: true, composed: true }));
+    await card.updateComplete;
+    expect([state._focused, state._selected]).toEqual([4, 4]);
+    gate.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, composed: true }));
+    await card.updateComplete;
+    expect([state._focused, state._selected]).toEqual([4, undefined]);
+    gate.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+    await card.updateComplete;
+    expect(state._focused).toBeUndefined();
+    // Focus on something else is no gate.
+    gate.dispatchEvent(new FocusEvent("focusin", { bubbles: true, composed: true }));
+    card.shadowRoot!.querySelector(".map-legend")!.dispatchEvent(
+      new FocusEvent("focusin", { bubbles: true, composed: true })
+    );
+    expect(state._focused).toBeUndefined();
+  });
+
+  it("draws the narrower map once the card is narrow", async () => {
+    const observed: Element[] = [];
+    let report: (width: number) => void = () => undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(cb: (entries: { contentRect: { width: number } }[]) => void) {
+          report = (width) => cb([{ contentRect: { width } }]);
+        }
+        observe(el: Element) {
+          observed.push(el);
+        }
+        unobserve() {}
+        disconnect = disconnect;
+      }
+    );
+    const card = await mapCard();
+    const viewBox = () => card.shadowRoot!.querySelector(".map-plot svg")!.getAttribute("viewBox")!;
+    expect(observed).toEqual([card.shadowRoot!.querySelector(".wrap")]);
+    expect(viewBox()).toMatch(/^0 0 380 /);
+    report(320);
+    await card.updateComplete;
+    expect(viewBox()).toMatch(/^0 0 300 /);
+    // A hidden card reports no width.
+    report(0);
+    await card.updateComplete;
+    expect(viewBox()).toMatch(/^0 0 300 /);
+    report(480);
+    await card.updateComplete;
+    expect(viewBox()).toMatch(/^0 0 380 /);
+    card.remove();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 
   it("ignores a click that is not on a gate", async () => {

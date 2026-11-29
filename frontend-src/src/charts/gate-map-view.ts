@@ -19,8 +19,10 @@ import {
   arcPath,
   bandPath,
   bandShapes,
-  fanLayout,
+  gateName,
+  gateNumberLabels,
   gateReadout,
+  mapLayout,
   radiusFor,
   scaleLabels,
   targetArcs,
@@ -65,12 +67,24 @@ export const gateMapStyles = css`
     stroke: var(--secondary-text-color, #727272);
     stroke-width: 1.5;
   }
-  .map-plot .selected {
+  .map-plot .selected,
+  .map-plot .focus-ring {
     fill: none;
     stroke: var(--primary-color, #03a9f4);
     stroke-width: 3;
     stroke-linejoin: round;
     pointer-events: none;
+  }
+  .map-plot .focus-ring {
+    stroke: var(--primary-text-color, #212121);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .map-plot .halo {
     paint-order: stroke;
@@ -183,6 +197,12 @@ function label(l: PlacedLabel, size: number, fill: string, halo = false): Templa
 export interface GateMapOptions {
   label?: string;
   selected?: number;
+  /** The gate holding keyboard focus. */
+  focused?: number;
+  /** Drawn for a narrow card. */
+  compact?: boolean;
+  /** Read out once, on a new selection. */
+  announce?: string;
 }
 
 /** The fan, the held on line, readout and legend. */
@@ -194,7 +214,7 @@ export function renderGateMap(
 ): TemplateResult | typeof nothing {
   if (!model.present) return nothing;
   const chip = options.label ?? "LD2410";
-  const layout = fanLayout(model.fovDeg, model.zones.length > 0);
+  const layout = mapLayout(model, options.compact);
   const shapes = bandShapes(model, layout);
   const selected =
     options.selected !== undefined && model.bands[options.selected] ? options.selected : undefined;
@@ -204,7 +224,7 @@ export function renderGateMap(
     const picked = s.index === selected;
     return svg`<g class="gate" data-gate=${s.index} tabindex="0" role="button"
       aria-pressed=${picked ? "true" : "false"}
-      aria-label=${gateReadout(model, s.index) ?? `Gate ${s.index}`}>
+      aria-label=${gateName(model, s.index)}>
       ${stripePath(layout, s.inner, s.split, band.moving, MOVING_COLOR)}
       ${stripePath(layout, s.split, s.outer, band.still, STILL_COLOR)}
       <path class="edge" d=${bandPath(layout, s.inner, s.outer)}
@@ -220,6 +240,15 @@ export function renderGateMap(
         <path class="selected" d=${bandPath(layout, picked.inner, picked.outer)}></path>`
     : nothing;
 
+  // Focus without a selection, as after Escape.
+  const focused = shapes.find((s) => s.index === options.focused && s.index !== selected);
+  const focusRing = focused
+    ? svg`<path d=${bandPath(layout, focused.inner, focused.outer)} fill="none"
+          stroke=${CARD_BG} stroke-width="5.5" stroke-linejoin="round"
+          pointer-events="none"></path>
+        <path class="focus-ring" d=${bandPath(layout, focused.inner, focused.outer)}></path>`
+    : nothing;
+
   const zoneArcs = model.zoneEdges
     .filter((edge) => edge > 0 && edge <= model.maxRangeM)
     .map(
@@ -229,7 +258,16 @@ export function renderGateMap(
     );
   const zoneNames = zoneLabels(model, layout).map((l) => label(l, 12, l.strong ? TXT : TXT2));
 
-  const targets = targetArcs(model, layout).map(
+  const arcs = targetArcs(model, layout, gateNumberLabels(model, layout));
+  const numbers = gateNumberLabels(
+    model,
+    layout,
+    arcs.map((t) => t.label)
+  ).map(
+    (l) => svg`<text x=${l.x} y=${l.y} font-size="11" text-anchor="middle" class="halo gate-number"
+      aria-hidden="true" pointer-events="none" fill=${TXT}>${l.text}</text>`
+  );
+  const targets = arcs.map(
     (t) => svg`<g class="target" pointer-events="none">
       <path d=${arcPath(layout, t.r)} fill="none" stroke=${CARD_BG} stroke-width="6"
         stroke-linecap="round"></path>
@@ -281,7 +319,7 @@ export function renderGateMap(
             opacity="0.45"></line>
         </pattern>
       </defs>
-      ${gates} ${zoneArcs} ${selection} ${targets} ${scale} ${zoneNames}
+      ${gates} ${zoneArcs} ${selection} ${focusRing} ${targets} ${numbers} ${scale} ${zoneNames}
       <circle cx=${layout.cx} cy=${layout.cy} r="4" fill=${TXT}
         stroke=${CARD_BG} stroke-width="1.5" pointer-events="none"></circle>
       <text x=${layout.cx} y=${layout.cy + 17} font-size="12" text-anchor="middle"
@@ -293,8 +331,9 @@ export function renderGateMap(
   return html`
     <div class="map-plot">${plot}</div>
     <div class="map-held">${held}</div>
-    <div class="map-readout ${readout ? "picked" : ""}" aria-live="polite">
-      ${readout ?? SELECT_HINT}
+    <div class="map-readout ${readout ? "picked" : ""}">${readout ?? SELECT_HINT}</div>
+    <div class="visually-hidden map-announce" role="status" aria-live="polite">
+      ${options.announce ?? ""}
     </div>
     <div class="chart-legend map-legend">
       <span><span class="swatch" style="background:${MOVING_COLOR}"></span>${LEGEND_MOVING}</span>

@@ -9,6 +9,7 @@ import {
   GATE_MAP_SLOTS,
   MAP_HINT,
   MAP_WIDTH,
+  MAP_WIDTH_COMPACT,
   NOTHING_OVER_LINE,
   SELECT_HINT,
   SENSOR_BIN_R,
@@ -20,14 +21,20 @@ import {
   formatDistance,
   formatEdge,
   gateMapModel,
+  gateName,
+  gateNumberLabels,
   gateRangeText,
   gateReadout,
   gateSizeMeters,
+  gateValuesText,
   heldByLine,
+  labelWidth,
+  mapLayout,
   mapUnit,
   polar,
   radiusFor,
   scaleLabels,
+  scalePad,
   stripeLevel,
   targetArcs,
   zoneLabels,
@@ -126,10 +133,11 @@ describe("gateMapModel bands", () => {
     const b = model(M12, LD2412_PROFILE, live(M12));
     expect(a.bands).toHaveLength(9);
     expect(a.maxRangeM).toBe(6);
-    expect(a.fovDeg).toBe(GATE_MAP_FOV_DEG.ld2410);
+    expect(a.fovDeg).toBe(60);
     expect(b.bands).toHaveLength(14);
     expect(b.maxRangeM).toBe(9.75);
-    expect(b.fovDeg).toBe(GATE_MAP_FOV_DEG.ld2412);
+    expect(b.fovDeg).toBe(75);
+    expect(GATE_MAP_FOV_DEG).toEqual({ ld2410: 60, ld2412: 75 });
     expect(b.profile).toBe("ld2412");
   });
 
@@ -339,15 +347,19 @@ describe("presence and the held on line", () => {
   });
 });
 
+/** A live LD2410 with its three zones set. */
+function zoneStates(s: string, a: string, b: string, c: string, extra: States = {}): States {
+  return live(M10, {
+    [M10.zone_1_start!]: [s, CM],
+    [M10.end_zone_1!]: [a, CM],
+    [M10.end_zone_2!]: [b, CM],
+    [M10.end_zone_3!]: [c, CM],
+    ...extra,
+  });
+}
+
 describe("zones", () => {
-  const zones = (s: string, a: string, b: string, c: string, extra: States = {}): States =>
-    live(M10, {
-      [M10.zone_1_start!]: [s, CM],
-      [M10.end_zone_1!]: [a, CM],
-      [M10.end_zone_2!]: [b, CM],
-      [M10.end_zone_3!]: [c, CM],
-      ...extra,
-    });
+  const zones = zoneStates;
 
   it("reads three zones and their edges in meters", () => {
     const m = model(M10, LD2410_PROFILE, zones("0", "150", "375", "600", { [M10.zone_2_occupancy!]: "on" }));
@@ -400,6 +412,37 @@ describe("zones", () => {
       expect(l.x).toBeGreaterThan(layout.cx);
       expect(l.x + l.text.length * 6.7).toBeLessThanOrEqual(layout.width + 0.01);
     }
+  });
+
+  it("wraps occupied under the zone's name on a narrow card", () => {
+    const m = model(
+      M10,
+      LD2410_PROFILE,
+      zones("0", "150", "375", "600", {
+        [M10.zone_1_occupancy!]: "on",
+        [M10.zone_2_occupancy!]: "on",
+        [M10.zone_3_occupancy!]: "on",
+      })
+    );
+    const layout = mapLayout(m, true);
+    const labels = zoneLabels(m, layout);
+    expect(labels.map((l) => l.text)).toEqual([
+      "Zone 1", "occupied", "Zone 2", "occupied", "Zone 3", "occupied",
+    ]);
+    const ys = labels.map((l) => l.y);
+    expect(ys[1] - ys[0]).toBe(12);
+    // Each zone's lines sit above the last zone's.
+    expect(ys[1] - ys[3]).toBeGreaterThanOrEqual(25);
+    expect(ys[3] - ys[5]).toBeGreaterThanOrEqual(25);
+    for (const l of labels) {
+      expect(l.strong).toBe(true);
+      expect(l.y).toBeGreaterThanOrEqual(10);
+      expect(l.x + l.text.length * 6.7).toBeLessThanOrEqual(layout.width + 0.01);
+    }
+    const quiet = model(M10, LD2410_PROFILE, zones("0", "150", "375", "600"));
+    expect(zoneLabels(quiet, mapLayout(quiet, true)).map((l) => l.text)).toEqual([
+      "Zone 1", "Zone 2", "Zone 3",
+    ]);
   });
 
   it("keeps the labels of thin zones apart", () => {
@@ -588,6 +631,36 @@ describe("gate readout", () => {
     );
   });
 
+  it("names a gate without its energies, so the name holds still", () => {
+    const quiet = model(M10, LD2410_PROFILE, live(M10));
+    const loud = model(M10, LD2410_PROFILE, live(M10, { [M10.move_energy[4]]: "71" }));
+    expect(gateName(quiet, 4)).toBe("Gate 4, 2.25 to 3 m");
+    expect(gateName(loud, 4)).toBe(gateName(quiet, 4));
+    expect(gateName(quiet, 0)).toBe("Gate 0, at the sensor");
+    expect(gateName(model(M10, LD2410_PROFILE, live(M10), "ft"), 4)).toBe("Gate 4, 7.4 to 9.8 ft");
+    expect(gateName(quiet, 12)).toBe("Gate 12");
+    const off = model(
+      M10,
+      LD2410_PROFILE,
+      live(M10, { [M10.max_move_distance!]: "6", [M10.max_still_distance!]: "6" })
+    );
+    expect(gateName(off, 8)).toBe("Gate 8, 5.25 to 6 m, off");
+    expect(gateName(off, 6)).toBe("Gate 6, 3.75 to 4.5 m");
+  });
+
+  it("gives the energies alone for the spoken update", () => {
+    const m = model(M10, LD2410_PROFILE, live(M10, { [M10.move_energy[4]]: "71" }));
+    expect(gateValuesText(m, 4)).toBe("moving 71 of 40 (over threshold), still 5 of 40.");
+    expect(gateReadout(m, 4)).toBe(`Gate 4 (2.25 to 3 m): ${gateValuesText(m, 4)}`);
+    expect(gateValuesText(m, 12)).toBeUndefined();
+    const off = model(
+      M10,
+      LD2410_PROFILE,
+      live(M10, { [M10.max_move_distance!]: "6", [M10.max_still_distance!]: "6" })
+    );
+    expect(gateValuesText(off, 8)).toBe("off. It is outside the range the radar uses.");
+  });
+
   it("has nothing to say for a gate the device does not have", () => {
     expect(gateReadout(model(M10, LD2410_PROFILE, live(M10)), 9)).toBeUndefined();
     expect(gateReadout(model(M10, LD2410_PROFILE, live(M10)), -1)).toBeUndefined();
@@ -689,6 +762,165 @@ describe("fan geometry", () => {
     expect(feet.map((x) => x.text)).toEqual(["4.9 ft", "9.8 ft", "14.8 ft", "19.7 ft"]);
   });
 
+  it("keeps every scale label inside the drawing, in both units and at every gate size", () => {
+    for (const [m, profile] of [
+      [M10, LD2410_PROFILE],
+      [M12, LD2412_PROFILE],
+    ] as const) {
+      for (const size of ["0.2m", "0.5m", "0.75m"]) {
+        for (const unit of ["m", "ft"] as const) {
+          for (const compact of [false, true]) {
+            for (const withZones of [false, true]) {
+              const states =
+                withZones && m.zone_1_start
+                  ? zoneStates("0", "100", "200", "300", { [m.gate_size!]: size })
+                  : live(m, { [m.gate_size!]: size });
+              const mod = model(m, profile, states, unit);
+              const l = mapLayout(mod, compact);
+              const labels = scaleLabels(mod, l);
+              const where = `${profile.key} ${size} ${unit} ${compact} ${withZones}`;
+              expect(labels.length, where).toBeGreaterThan(0);
+              for (const x of labels) {
+                const w = labelWidth(x.text);
+                const left = x.anchor === "end" ? x.x - w : x.x - w / 2;
+                expect(left, `${where} ${x.text}`).toBeGreaterThanOrEqual(0);
+                expect(left + w, `${where} ${x.text}`).toBeLessThanOrEqual(l.width);
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("makes left room for the widest scale label", () => {
+    const meters = model(M10, LD2410_PROFILE, live(M10));
+    const feet = model(M10, LD2410_PROFILE, live(M10), "ft");
+    expect(labelWidth("19.7 ft")).toBeGreaterThan(38);
+    expect(scalePad(feet)).toBeGreaterThanOrEqual(labelWidth("19.7 ft") + 7);
+    expect(scalePad(meters)).toBeGreaterThanOrEqual(labelWidth("5.25 m") + 7);
+    const l = mapLayout(feet);
+    expect(polar(l, l.radius, -60).x).toBeCloseTo(scalePad(feet), 1);
+    // A wide fan's labels sit under its edge.
+    expect(scalePad(model(M12, LD2412_PROFILE, live(M12), "ft"))).toBe(38);
+  });
+
+  it("draws a narrow card's map in a narrower drawing", () => {
+    const mod = model(M10, LD2410_PROFILE, live(M10));
+    const wide = mapLayout(mod);
+    const narrow = mapLayout(mod, true);
+    expect(wide.width).toBe(MAP_WIDTH);
+    expect(wide.compact).toBeUndefined();
+    expect(narrow.width).toBe(MAP_WIDTH_COMPACT);
+    expect(narrow.compact).toBe(true);
+    expect(polar(narrow, narrow.radius, 60).x).toBeLessThanOrEqual(MAP_WIDTH_COMPACT - 30);
+    // Near 11 px text on a 320 px card.
+    expect((270 / narrow.width) * 12).toBeGreaterThan(10.5);
+    const zoned = mapLayout(model(M10, LD2410_PROFILE, zoneStates("0", "150", "375", "600")), true);
+    expect(zoned.radius).toBeGreaterThan(95);
+  });
+
+  it("numbers every gate inside the left edge of an LD2410 fan", () => {
+    const mod = model(M10, LD2410_PROFILE, live(M10));
+    for (const compact of [false, true]) {
+      const l = mapLayout(mod, compact);
+      const numbers = gateNumberLabels(mod, l);
+      expect(numbers.map((n) => n.text)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8"]);
+      const shapes = bandShapes(mod, l);
+      numbers.forEach((n, i) => {
+        const dx = n.x - l.cx;
+        const dy = l.cy - (n.y - 4);
+        const r = Math.hypot(dx, dy);
+        expect(dx).toBeLessThan(0);
+        // Inside its own band and the fan.
+        expect(r).toBeGreaterThan(shapes[i + 1].inner);
+        expect(r).toBeLessThan(shapes[i + 1].outer);
+        expect((Math.atan2(-dx, dy) * 180) / Math.PI).toBeLessThan(60);
+        expect(n.anchor).toBe("middle");
+      });
+    }
+  });
+
+  it("numbers every second or third gate of an LD2412 fan", () => {
+    const mod = model(M12, LD2412_PROFILE, live(M12));
+    expect(gateNumberLabels(mod, mapLayout(mod)).map((n) => n.text)).toEqual([
+      "2", "4", "6", "8", "10", "12",
+    ]);
+    const narrow = gateNumberLabels(mod, mapLayout(mod, true));
+    expect(narrow.map((n) => n.text)).toEqual(["3", "6", "9", "12"]);
+    for (let i = 1; i < narrow.length; i++) {
+      expect(narrow[i - 1].x - narrow[i].x).toBeGreaterThanOrEqual(15);
+    }
+  });
+
+  it("leaves out a gate number that a target label would cover", () => {
+    const mod = model(M10, LD2410_PROFILE, live(M10));
+    const l = mapLayout(mod);
+    const all = gateNumberLabels(mod, l);
+    const four = all[3];
+    const cover = { x: four.x + 10, y: four.y, text: "2.6 m moving", anchor: "end" as const };
+    expect(gateNumberLabels(mod, l, [cover]).map((n) => n.text)).not.toContain("4");
+    const clear = { x: l.cx, y: 11, text: "6.0 m moving", anchor: "middle" as const };
+    expect(gateNumberLabels(mod, l, [clear])).toEqual(all);
+  });
+
+  it("moves a lone target label right, clear of the gate numbers", () => {
+    const mod = model(
+      M10,
+      LD2410_PROFILE,
+      zoneStates("0", "150", "375", "600", {
+        [M10.radar_target!]: "on",
+        [M10.moving_target!]: "on",
+        [M10.still_target!]: "on",
+        [M10.moving_distance!]: ["262", CM],
+        [M10.still_distance!]: ["262", CM],
+      })
+    );
+    const l = mapLayout(mod, true);
+    const numbers = gateNumberLabels(mod, l);
+    const [plain] = targetArcs(mod, l);
+    const [moved] = targetArcs(mod, l, numbers);
+    expect(plain.label.text).toBe("2.6 m moving and still");
+    expect(plain.label.x).toBe(l.cx);
+    // Centered, it would hide a number.
+    expect(gateNumberLabels(mod, l, [plain.label])).toHaveLength(7);
+    expect(moved.label.x).toBeGreaterThan(l.cx);
+    expect(moved.label.y).toBe(plain.label.y);
+    expect(moved.label.x + (moved.label.text.length * 6.7) / 2).toBeLessThanOrEqual(l.width);
+    expect(gateNumberLabels(mod, l, [moved.label])).toEqual(numbers);
+    // Nothing in the way: it stays centered.
+    const wide = mapLayout(mod);
+    expect(targetArcs(mod, wide, gateNumberLabels(mod, wide))[0].label.x).toBe(wide.cx);
+  });
+
+  it("moves two target labels right together, off the gate numbers", () => {
+    const mod = model(
+      M10,
+      LD2410_PROFILE,
+      zoneStates("0", "150", "375", "600", {
+        [M10.radar_target!]: "on",
+        [M10.moving_target!]: "on",
+        [M10.still_target!]: "on",
+        [M10.moving_distance!]: ["262", CM],
+        [M10.still_distance!]: ["150", CM],
+      }),
+      "ft"
+    );
+    const l = mapLayout(mod);
+    const numbers = gateNumberLabels(mod, l);
+    const plain = targetArcs(mod, l);
+    const moved = targetArcs(mod, l, numbers);
+    expect(gateNumberLabels(mod, l, plain.map((t) => t.label)).length).toBeLessThan(8);
+    const shift = moved[0].label.x - plain[0].label.x;
+    expect(shift).toBeGreaterThan(0);
+    expect(moved[1].label.x - plain[1].label.x).toBeCloseTo(shift);
+    expect(gateNumberLabels(mod, l, moved.map((t) => t.label))).toEqual(numbers);
+    for (const t of moved) {
+      const w = t.label.text.length * 6.7;
+      expect(t.label.x + (t.label.anchor === "start" ? w : 0)).toBeLessThanOrEqual(l.width);
+    }
+  });
+
   it("puts a wide fan's scale under its left edge", () => {
     const mod = model(M12, LD2412_PROFILE, live(M12));
     const l = fanLayout(75, false);
@@ -731,19 +963,31 @@ describe("renderGateMap", () => {
       ...over,
     });
 
-  function markup(m: EntityMap, profile: RadarProfile, states: States, selected?: number): string {
+  function markup(
+    m: EntityMap,
+    profile: RadarProfile,
+    states: States,
+    selected?: number,
+    options: Parameters<typeof renderGateMap>[3] = {}
+  ): string {
     const h = hass(states);
     return flat(
-      renderGateMap(h, m, gateMapModel(h, m, profile.key, "m"), { label: profile.label, selected })
+      renderGateMap(h, m, gateMapModel(h, m, profile.key, "m"), {
+        label: profile.label,
+        selected,
+        ...options,
+      })
     );
   }
 
-  it("draws one focusable gate per register, named by its readout", () => {
+  it("draws one focusable gate per register, with a name that holds still", () => {
     const html = markup(M10, LD2410_PROFILE, scene());
     expect(html.match(/class="gate"/g)).toHaveLength(9);
     expect(html.match(/tabindex="0" role="button"/g)).toHaveLength(9);
     expect(html).toContain('aria-label="LD2410 gate map"');
-    expect(html).toContain("aria-label=Gate 4 (2.25 to 3 m): moving 71 of 40 (over threshold), still 5 of 40.");
+    expect(html).toContain("aria-label=Gate 4, 2.25 to 3 m>");
+    const louder = markup(M10, LD2410_PROFILE, scene({ [M10.move_energy[4]]: "99" }));
+    expect(louder).toContain("aria-label=Gate 4, 2.25 to 3 m>");
     expect(markup(M12, LD2412_PROFILE, live(M12)).match(/class="gate"/g)).toHaveLength(14);
     expect(markup(M12, LD2412_PROFILE, live(M12))).toContain('aria-label="LD2412 gate map"');
   });
@@ -753,7 +997,7 @@ describe("renderGateMap", () => {
     expect(html.match(/class="stripe over"/g)).toHaveLength(1);
     expect(html).toContain("fill-opacity=0.95");
     expect(html).toContain("fill-opacity=0.07");
-    // Still stripes of gates 7 and 8, past Max Still Gate 6.
+    // Still stripes of gates 7 and 8.
     expect(html.match(/class="stripe off"/g)).toHaveLength(2);
     expect(html).toContain("url(#apollo-gate-map-off)");
   });
@@ -801,6 +1045,44 @@ describe("renderGateMap", () => {
     expect(none).not.toContain('class="selected"');
     expect(none).toContain(SELECT_HINT);
     expect(none).not.toContain("aria-pressed=true");
+  });
+
+  it("speaks only what it is handed, never the live readout", () => {
+    const html = markup(M10, LD2410_PROFILE, scene(), 4);
+    expect(html.match(/aria-live/g)).toHaveLength(1);
+    expect(html).toMatch(/class="visually-hidden map-announce" role="status" aria-live="polite">\s*<\/div>/);
+    expect(html).not.toMatch(/class="map-readout[^>]*aria-live/);
+    const said = markup(M10, LD2410_PROFILE, scene(), 4, { announce: "moving 71 of 40." });
+    expect(said).toMatch(/aria-live="polite">\s*moving 71 of 40\.\s*<\/div>/);
+  });
+
+  it("rings a focused gate that is not the selected one", () => {
+    const html = markup(M10, LD2410_PROFILE, scene(), undefined, { focused: 4 });
+    expect(html.match(/class="focus-ring"/g)).toHaveLength(1);
+    expect(html).not.toContain('class="selected"');
+    const both = markup(M10, LD2410_PROFILE, scene(), 4, { focused: 4 });
+    expect(both).not.toContain('class="focus-ring"');
+    expect(both.match(/class="selected"/g)).toHaveLength(1);
+    expect(markup(M10, LD2410_PROFILE, scene(), 4, { focused: 2 })).toContain('class="focus-ring"');
+    expect(markup(M10, LD2410_PROFILE, scene(), undefined, { focused: 12 })).not.toContain(
+      'class="focus-ring"'
+    );
+  });
+
+  it("numbers the gates on the fan, hidden from screen readers", () => {
+    const html = markup(M10, LD2410_PROFILE, scene({ [M10.radar_target!]: "off" }));
+    expect(html.match(/class="halo gate-number"/g)).toHaveLength(8);
+    expect(html).toMatch(/class="halo gate-number"\s+aria-hidden="true"/);
+    expect(markup(M12, LD2412_PROFILE, live(M12)).match(/class="halo gate-number"/g)).toHaveLength(6);
+  });
+
+  it("draws a narrow card's map in the narrower drawing", () => {
+    const wide = markup(M10, LD2410_PROFILE, scene());
+    const narrow = markup(M10, LD2410_PROFILE, scene(), undefined, { compact: true });
+    expect(wide).toMatch(/viewBox="0 0 380 \d+"/);
+    expect(narrow).toMatch(/viewBox="0 0 300 \d+"/);
+    expect(narrow).toContain(">occupied</text>");
+    expect(wide).toContain(">Zone 2 occupied</text>");
   });
 
   it("ignores a selection the device has no gate for", () => {

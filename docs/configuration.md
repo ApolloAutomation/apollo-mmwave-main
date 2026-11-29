@@ -385,8 +385,10 @@ chip: LD2410 on an MSR, LD2412 on an R PRO-1.
   75 on the LD2412) and cut into one band per gate. A band is as deep as the
   gate: 0.75 m by default, or the gate size the radar reports. Gate 0 is the
   small wedge at the sensor. The scale along the left edge is in m, or in ft
-  on a US customary system. The fan shows distance only, not direction: the
-  radar does not know which side of the room someone is on.
+  on a US customary system, and the numbers just inside that edge are the
+  gate numbers: every gate on the LD2410, every second gate on the LD2412
+  (every third on a narrow card). The fan shows distance only, not
+  direction: the radar does not know which side of the room someone is on.
   - Each band has two stripes, moving energy inside and still energy
     outside. A stripe is faint while its energy is below the gate's
     threshold, stronger as the energy climbs, and solid once the energy is
@@ -409,7 +411,13 @@ chip: LD2410 on an MSR, LD2412 on an R PRO-1.
   - Click or tap a gate, or move to it with Tab, to select it. The line
     under the map then reads "Gate 3 (1.5 to 2.25 m): moving 62 of 40 (over
     threshold), still 12 of 40.", the energy against the threshold. An
-    ignored gate reads "off". Escape clears the selection.
+    ignored gate reads "off". Escape clears the selection; a gate that
+    still has keyboard focus keeps a dark outline. A screen reader hears a
+    gate's name and range when it takes focus and its energies once when it
+    is selected, not on every radar update.
+  - On a card narrower than about 360 px the map is drawn smaller so its
+    text stays readable, and an occupied zone's "occupied" moves under the
+    zone's name.
   - With Radar Engineering Mode off, the map still shows the gates, the
     range and the zones, and offers **Turn on Radar Engineering Mode** under
     the fan. While the radar is offline it reads "Radar unavailable. Waiting

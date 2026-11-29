@@ -26,7 +26,7 @@ export const PRESENCE_UNKNOWN_TEXT = "Presence unknown";
 export const NOTHING_OVER_LINE = "Nothing is over its threshold.";
 export const SELECT_HINT = "Select a gate to see its energy and thresholds.";
 export const MAP_HINT =
-  "Each gate has two stripes: moving inside, still outside. The fan shows distance only, not direction.";
+  "Each gate has two stripes: moving inside, still outside. The numbers inside the left edge are gate numbers. The fan shows distance only, not direction.";
 export const LEGEND_MOVING = "Moving over threshold";
 export const LEGEND_STILL = "Still over threshold";
 export const LEGEND_OFF = "Gate off";
@@ -58,7 +58,7 @@ export const GATE_MAP_SLOTS: readonly (keyof EntityMap)[] = [
   "zone_3_occupancy",
 ];
 
-/** The card unit as m or ft, else the unit system. */
+/** The card unit as m or ft, else the system's. */
 export function mapUnit(
   configured: string | undefined,
   hass?: { config?: { unit_system?: { length?: string } } }
@@ -229,7 +229,7 @@ function mapTargets(hass: HomeAssistant, m: EntityMap, unit: MapUnit): MapTarget
   return [];
 }
 
-/** "gate 3", "gates 2 and 3", "gates 2, 3 and 4". */
+/** Such as "gate 3" or "gates 2, 3 and 4". */
 function gateList(gates: number[]): string {
   if (gates.length === 1) return `gate ${gates[0]}`;
   const head = gates.slice(0, -1).join(", ");
@@ -310,7 +310,7 @@ export function gateMapModel(
   };
 }
 
-/** "at the sensor" for gate 0, else "1.5 to 2.25 m". */
+/** Such as "1.5 to 2.25 m"; gate 0 differs. */
 export function gateRangeText(band: GateBand, unit: MapUnit): string {
   if (band.index === 0) return "at the sensor";
   return `${formatEdge(band.startM, unit)} to ${formatEdge(band.endM, unit)} ${unit}`;
@@ -328,22 +328,36 @@ function stripeText(name: Channel, s: GateStripe, live: boolean): string {
   return `${name} ${s.energy} of ${s.threshold}${s.over ? " (over threshold)" : ""}`;
 }
 
-/** A gate in words; also its accessible name. */
+/** A gate's energies in words, without its name. */
+export function gateValuesText(model: GateMapModel, index: number): string | undefined {
+  const band = model.bands[index];
+  if (!band) return undefined;
+  if (band.moving.off && band.still.off) return "off. It is outside the range the radar uses.";
+  const live = model.engineeringMode;
+  return `${stripeText("moving", band.moving, live)}, ${stripeText("still", band.still, live)}.`;
+}
+
+/** A gate in words, for the readout. */
 export function gateReadout(model: GateMapModel, index: number): string | undefined {
   const band = model.bands[index];
   if (!band) return undefined;
-  const head = `Gate ${band.index} (${gateRangeText(band, model.unit)})`;
-  if (band.moving.off && band.still.off) {
-    return `${head}: off. It is outside the range the radar uses.`;
-  }
-  const live = model.engineeringMode;
-  return `${head}: ${stripeText("moving", band.moving, live)}, ${stripeText("still", band.still, live)}.`;
+  return `Gate ${band.index} (${gateRangeText(band, model.unit)}): ${gateValuesText(model, index)}`;
+}
+
+/** A gate's accessible name; steady between radar updates. */
+export function gateName(model: GateMapModel, index: number): string {
+  const band = model.bands[index];
+  if (!band) return `Gate ${index}`;
+  const off = band.moving.off && band.still.off ? ", off" : "";
+  return `Gate ${band.index}, ${gateRangeText(band, model.unit)}${off}`;
 }
 
 // Geometry: angles from straight up, positive right.
 
 /** The drawing's width in SVG units. */
 export const MAP_WIDTH = 380;
+/** A narrow card's drawing, so text stays readable. */
+export const MAP_WIDTH_COMPACT = 300;
 /** Radius of gate 0's wedge around the sensor dot. */
 export const SENSOR_BIN_R = 14;
 const PAD_TOP = 18;
@@ -351,6 +365,12 @@ const PAD_BOTTOM = 24;
 const PAD_SIDE = 38;
 /** Room for "Zone 1 occupied" beside the fan. */
 const PAD_ZONE_LABELS = 104;
+/** Room for "occupied" on its own line. */
+const PAD_ZONE_LABELS_COMPACT = 64;
+/** Above this angle the scale sits under the edge. */
+const UNDER_FOV_DEG = 67.5;
+const SCALE_LABEL_GAP = 7;
+const ZONE_LINE_H = 12;
 const LABEL_GAP = 13;
 const SCALE_LABEL_W = 40;
 /** Estimated width of one label character. */
@@ -365,22 +385,63 @@ export interface FanLayout {
   /** Radius of the farthest gate's outer edge. */
   radius: number;
   fovDeg: number;
+  /** Drawn for a narrow card. */
+  compact?: boolean;
+}
+
+export interface FanFit {
+  width?: number;
+  padLeft?: number;
+  padRight?: number;
+  compact?: boolean;
+}
+
+/** Estimated width of a 12 unit label. */
+export function labelWidth(text: string): number {
+  let w = 0;
+  for (const ch of text) w += ch === "." || ch === " " ? 3.4 : ch === "m" ? 10.5 : 6.8;
+  return round(w);
+}
+
+/** Left room the widest scale label needs. */
+export function scalePad(model: GateMapModel): number {
+  if (model.fovDeg > UNDER_FOV_DEG) return PAD_SIDE;
+  let widest = 0;
+  for (let n = 1; n < model.bands.length; n++) {
+    const text = `${formatEdge(n * model.gateSizeM, model.unit)} ${model.unit}`;
+    widest = Math.max(widest, labelWidth(text));
+  }
+  return Math.max(PAD_SIDE, Math.ceil(widest + SCALE_LABEL_GAP + 2));
+}
+
+/** The fan sized for a model and card width. */
+export function mapLayout(model: GateMapModel, compact = false): FanLayout {
+  const zones = model.zones.length > 0;
+  return fanLayout(model.fovDeg, zones, {
+    width: compact ? MAP_WIDTH_COMPACT : MAP_WIDTH,
+    padLeft: scalePad(model),
+    padRight: zones && compact ? PAD_ZONE_LABELS_COMPACT : undefined,
+    compact,
+  });
 }
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const round = (v: number) => Number(v.toFixed(2));
 
-export function fanLayout(fovDeg: number, zoneLabels: boolean): FanLayout {
+export function fanLayout(fovDeg: number, zoneLabels: boolean, fit: FanFit = {}): FanLayout {
   const fov = Math.min(90, Math.max(10, fovDeg));
-  const right = zoneLabels ? PAD_ZONE_LABELS : PAD_SIDE;
-  const radius = round((MAP_WIDTH - PAD_SIDE - right) / (2 * Math.sin(rad(fov))));
+  const width = fit.width ?? MAP_WIDTH;
+  const left = fit.padLeft ?? PAD_SIDE;
+  const right = fit.padRight ?? (zoneLabels ? PAD_ZONE_LABELS : PAD_SIDE);
+  const radius = round((width - left - right) / (2 * Math.sin(rad(fov))));
   return {
-    width: MAP_WIDTH,
+    width,
     height: Math.ceil(PAD_TOP + radius + PAD_BOTTOM),
-    cx: round(PAD_SIDE + radius * Math.sin(rad(fov))),
+    cx: round(left + radius * Math.sin(rad(fov))),
     cy: round(PAD_TOP + radius),
     radius,
     fovDeg: fov,
+    ...(fit.compact ? { compact: true } : {}),
   };
 }
 
@@ -398,7 +459,7 @@ export function polar(layout: FanLayout, r: number, angleDeg: number): { x: numb
   };
 }
 
-/** An arc across the whole fan at radius `r`, left to right. */
+/** An arc across the whole fan, left to right. */
 export function arcPath(layout: FanLayout, r: number): string {
   const a = polar(layout, r, -layout.fovDeg);
   const b = polar(layout, r, layout.fovDeg);
@@ -454,7 +515,7 @@ export function scaleLabels(model: GateMapModel, layout: FanLayout): PlacedLabel
   const gates = model.bands.length - 1;
   if (gates < 1) return [];
   const depth = (layout.radius - SENSOR_BIN_R) / gates;
-  const under = layout.fovDeg > 67.5;
+  const under = layout.fovDeg > UNDER_FOV_DEG;
   const perGate = under
     ? depth * Math.sin(rad(layout.fovDeg))
     : depth * Math.cos(rad(layout.fovDeg));
@@ -468,7 +529,7 @@ export function scaleLabels(model: GateMapModel, layout: FanLayout): PlacedLabel
     labels.push(
       under
         ? { x: p.x, y: round(p.y + 13), text, anchor: "middle" }
-        : { x: round(p.x - 7), y: round(p.y + 4), text, anchor: "end" }
+        : { x: round(p.x - SCALE_LABEL_GAP), y: round(p.y + 4), text, anchor: "end" }
     );
   }
   return labels;
@@ -483,13 +544,72 @@ export function zoneLabels(model: GateMapModel, layout: FanLayout): PlacedLabel[
     if (zone.startM >= model.maxRangeM) continue;
     const midM = (zone.startM + Math.min(zone.endM, model.maxRangeM)) / 2;
     const p = polar(layout, radiusFor(layout, midM, model.maxRangeM), layout.fovDeg);
-    const y = Math.max(10, Math.min(p.y + 4, lastY - LABEL_GAP));
-    lastY = y;
-    const text = zone.occupied ? `Zone ${zone.number} occupied` : `Zone ${zone.number}`;
+    // A narrow card wraps "occupied" under the name.
+    const wrap = !!layout.compact && zone.occupied;
+    const floor = wrap ? 10 + ZONE_LINE_H : 10;
+    const y = Math.max(floor, Math.min(p.y + 4, lastY - LABEL_GAP));
+    const name = `Zone ${zone.number}`;
+    const lines = wrap ? [name, "occupied"] : [zone.occupied ? `${name} occupied` : name];
+    const top = y - (lines.length - 1) * ZONE_LINE_H;
+    lastY = top;
+    const widest = Math.max(...lines.map((t) => t.length));
     // Keep clear of the fan's edge.
-    const edgeX = layout.cx + Math.max(0, layout.cy - (y - 4)) * tan;
-    const x = Math.min(Math.max(p.x, edgeX) + 8, layout.width - text.length * CHAR_W);
-    labels.push({ x: round(x), y: round(y), text, anchor: "start", strong: zone.occupied });
+    const edgeX = layout.cx + Math.max(0, layout.cy - (top - 4)) * tan;
+    const x = Math.min(Math.max(p.x, edgeX) + 8, layout.width - widest * CHAR_W);
+    lines.forEach((text, i) =>
+      labels.push({
+        x: round(x),
+        y: round(top + i * ZONE_LINE_H),
+        text,
+        anchor: "start",
+        strong: zone.occupied,
+      })
+    );
+  }
+  return labels;
+}
+
+/** Perpendicular gap from the left edge. */
+const NUMBER_INSET = 10;
+const NUMBER_CHAR_W = 6.2;
+
+type Box = [number, number, number, number];
+
+function labelBox(l: PlacedLabel, charW: number): Box {
+  const w = l.text.length * charW;
+  const x0 = l.anchor === "start" ? l.x : l.anchor === "end" ? l.x - w : l.x - w / 2;
+  return [x0 - 2, l.y - 11, x0 + w + 2, l.y + 3];
+}
+
+/** Digits have no descenders, so sit tighter. */
+function numberBox(l: PlacedLabel): Box {
+  const half = (l.text.length * NUMBER_CHAR_W) / 2;
+  return [l.x - half - 1, l.y - 9, l.x + half + 1, l.y + 1];
+}
+
+/** Gate numbers just inside the left edge.
+ *  One under a label in `avoid` is left out. */
+export function gateNumberLabels(
+  model: GateMapModel,
+  layout: FanLayout,
+  avoid: PlacedLabel[] = []
+): PlacedLabel[] {
+  const gates = model.bands.length - 1;
+  if (gates < 1) return [];
+  const depth = (layout.radius - SENSOR_BIN_R) / gates;
+  // A wide fan's numbers run sideways.
+  const needed = layout.fovDeg > UNDER_FOV_DEG ? 16 : 11;
+  const step = Math.max(1, Math.ceil(needed / Math.max(depth, 0.01)));
+  const taken = avoid.map((l) => labelBox(l, CHAR_W));
+  const labels: PlacedLabel[] = [];
+  for (let n = step; n <= gates; n += step) {
+    const r = SENSOR_BIN_R + (n - 0.5) * depth;
+    const inset = (Math.asin(Math.min(1, NUMBER_INSET / r)) * 180) / Math.PI;
+    const p = polar(layout, r, -Math.max(0, layout.fovDeg - inset));
+    const l: PlacedLabel = { x: p.x, y: round(p.y + 4), text: String(n), anchor: "middle" };
+    const [x0, y0, x1, y1] = numberBox(l);
+    if (taken.some(([a, b, c, d]) => x0 < c && x1 > a && y0 < d && y1 > b)) continue;
+    labels.push(l);
   }
   return labels;
 }
@@ -501,10 +621,15 @@ export interface TargetArc {
 }
 
 /** Each target's arc and label.
- *  Two labels sit either side of center. */
-export function targetArcs(model: GateMapModel, layout: FanLayout): TargetArc[] {
+ *  Two labels sit either side of center.
+ *  They move right, off the labels in `clear`. */
+export function targetArcs(
+  model: GateMapModel,
+  layout: FanLayout,
+  clear: PlacedLabel[] = []
+): TargetArc[] {
   const two = model.targets.length > 1;
-  return model.targets.map((t) => {
+  const arcs = model.targets.map((t): TargetArc => {
     const r = radiusFor(layout, t.meters, model.maxRangeM);
     const side = !two ? 0 : t.kind === "moving" ? -1 : 1;
     const half = (t.label.length * CHAR_W) / 2;
@@ -524,4 +649,17 @@ export function targetArcs(model: GateMapModel, layout: FanLayout): TargetArc[] 
       },
     };
   });
+  let shift = 0;
+  let room = Infinity;
+  const numbers = clear.map(numberBox);
+  for (const arc of arcs) {
+    const [x0, y0, x1, y1] = labelBox(arc.label, CHAR_W);
+    room = Math.min(room, layout.width - x1);
+    for (const [, b, right, d] of numbers) {
+      if (y0 < d && y1 > b && right > x0) shift = Math.max(shift, right - x0 + 1);
+    }
+  }
+  shift = Math.min(shift, Math.max(0, room));
+  if (shift <= 0) return arcs;
+  return arcs.map((a) => ({ ...a, label: { ...a.label, x: round(a.label.x + shift) } }));
 }
