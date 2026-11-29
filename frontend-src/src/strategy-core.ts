@@ -986,6 +986,8 @@ function cardMap(
       device_id: dev.deviceId,
       device_base_name: dev.base,
       title: `${label} Gate Energy`,
+      // The Map view writes its scale in this unit.
+      ...(distanceUnit ? { distance_unit: distanceUnit } : {}),
     };
     cards.moveThr = moveThr;
     cards.stillThr = stillThr;

@@ -85,7 +85,10 @@ is found by its sensors, as ESPHome's ld2460 component names them.
 The radar splits the room into distance steps called gates, 0.75 m each by
 default. Each gate has a threshold: how strong a signal must be to count as
 presence. Radar tuning covers auto-calibration, the distance and gate energy
-charts, thresholds, detection range and occupancy.
+charts, thresholds, detection range and occupancy. The Gate Energy card also
+has a **Map** view: the same gates as a fan from the sensor, with each gate's
+moving and still energy, the range the radar uses, the LD2410 zones and the
+distance of the target it reports.
 
 ![The Gate Energy chart turning on: dimmed until Radar Engineering Mode is on, then a move bar and a still bar for each gate with a triangle marking each threshold, bars above their threshold outlined, the gates past Max Move Gate and Max Still Gate faded, and the radar's answer under the chart as someone walks in and sits down](https://raw.githubusercontent.com/ApolloAutomation/apollo-mmwave-main/main/docs/images/apollo-mmwave-gate-energy-2.4.0.gif)
 

@@ -129,6 +129,13 @@ describe("buildDeviceCards", () => {
     expect(distance).toMatchObject({ device_base_name: base, distance_unit: "in" });
   });
 
+  it("hands the gate energy card the same unit, for its Map view", () => {
+    const find = (list: any[]) =>
+      list.find((c: any) => c.type === "custom:apollo-radar-gate-energy-card");
+    expect(find(cards)).toMatchObject({ device_base_name: base, distance_unit: "in" });
+    expect(find(buildDeviceCards(deviceHass(), ld2410Dev))).not.toHaveProperty("distance_unit");
+  });
+
   it("leaves distance_unit off the distance card when the config sets none", () => {
     const byCards = buildDeviceCards(deviceHass(), ld2410Dev).find(
       (c: any) => c.type === DISTANCE_CARD

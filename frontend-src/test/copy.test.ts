@@ -18,6 +18,7 @@ import "../src/strategy";
 import * as setupChecks from "../src/cards/setup-checks";
 import * as gateSetupChecks from "../src/cards/gate-setup-checks";
 import * as sliderLock from "../src/cards/slider-lock";
+import * as gateMap from "../src/charts/gate-map";
 import {
   LD2410_PROFILE,
   LD2412_PROFILE,
@@ -329,6 +330,37 @@ describe("gate setup card copy", () => {
       }
     }
     expect(copyProblems(texts)).toEqual([]);
+  });
+});
+
+describe("gate map copy", () => {
+  it("writes every label, line and readout without em dashes or exclamation marks", () => {
+    const texts: string[] = Object.values(gateMap as Record<string, unknown>).filter(
+      (v): v is string => typeof v === "string"
+    );
+    expect(texts.length).toBeGreaterThan(10);
+    for (const profile of PROFILES) {
+      const m = profile.entityMap("hall");
+      const states: HomeAssistant["states"] = {};
+      for (const v of Object.values(m)) {
+        for (const id of Array.isArray(v) ? v : [v]) {
+          if (typeof id === "string") states[id] = { entity_id: id, state: "on", attributes: {} };
+        }
+      }
+      m.move_energy.forEach((id, n) => (states[id].state = String(n * 9)));
+      m.still_energy.forEach((id, n) => (states[id].state = String(n * 7)));
+      [...m.move_threshold, ...m.still_threshold].forEach((id) => (states[id].state = "30"));
+      states[m.max_move_distance!].state = "6";
+      states[m.max_still_distance!].state = "4";
+      for (const engineering of ["on", "off"]) {
+        states[m.engineering_mode!].state = engineering;
+        const model = gateMap.gateMapModel({ states, entities: {}, devices: {} }, m, profile.key, "ft");
+        texts.push(model.heldBy ?? "", ...model.targets.map((t) => t.label));
+        model.bands.forEach((b) => texts.push(gateMap.gateReadout(model, b.index) ?? ""));
+      }
+    }
+    expect(copyProblems(texts)).toEqual([]);
+    expect(texts.filter((t) => t.includes("!"))).toEqual([]);
   });
 });
 

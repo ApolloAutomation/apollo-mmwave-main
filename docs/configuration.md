@@ -162,13 +162,13 @@ Copy the URLs from the warning exactly and add each one once, as a module:
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /apollo_mmwave/apollo-radar-tuning.js?v=2.5.3
+    - url: /apollo_mmwave/apollo-radar-tuning.js?v=2.6.0
       type: module
-    - url: /apollo_mmwave/apollo-radar-zone-map-card.js?v=2.5.3
+    - url: /apollo_mmwave/apollo-radar-zone-map-card.js?v=2.6.0
       type: module
 ```
 
-The `?v=` is the integration version, such as `?v=2.5.3`, and nothing else,
+The `?v=` is the integration version, such as `?v=2.6.0`, and nothing else,
 so a bundle's URL changes only when the version does. After every upgrade,
 replace each row's URL with the new one from the warning instead of adding a
 second row. An out-of-date row makes the browser run the bundle twice, once
@@ -186,7 +186,7 @@ Any signed-in user can ask, so the check works for everyone. When the two
 differ, the card says so (the versions here are examples):
 
 - **The page runs older cards:** "Apollo mmWave Dashboard was updated to
-  2.5.4, but this page still runs 2.5.3." (a page from 2.4.1 or earlier
+  2.6.1, but this page still runs 2.6.0." (a page from 2.4.1 or earlier
   says "Apollo mmWave was updated to ...") with a **Reload** button, and
   under it "In the Home Assistant app, if Reload does not help, close the
   app fully and open it again." If the app still shows the old cards after
@@ -195,8 +195,8 @@ differ, the card says so (the versions here are examples):
     cache**.
   - iPhone and iPad: **Settings → Companion app → Debugging → Clear web view
     cache**.
-- **The page runs newer cards:** "Apollo mmWave Dashboard 2.5.3 is
-  installed, but Home Assistant still runs 2.5.2. Restart Home Assistant to
+- **The page runs newer cards:** "Apollo mmWave Dashboard 2.6.0 is
+  installed, but Home Assistant still runs 2.5.3. Restart Home Assistant to
   finish updating." There is no button: restart Home Assistant (Settings →
   System, the power icon in the top right).
 
@@ -377,6 +377,51 @@ chip: LD2410 on an MSR, LD2412 on an R PRO-1.
   a target. Once the LD2410 loses someone who sits still, it often needs
   them to move before it detects them again." With the mode off the chart
   is dimmed and offers **Turn on Radar Engineering Mode**.
+- **Gate Energy, Map view:** **Chart** and **Map** at the top of the Gate
+  Energy card switch between the bars and a map of the same gates. The card
+  opens on **Chart**, and each browser remembers the choice per radar. The
+  map is a fan that opens upward from a dot marked "sensor", as wide as the
+  radar's horizontal view (about 60 degrees to each side on the LD2410, about
+  75 on the LD2412) and cut into one band per gate. A band is as deep as the
+  gate: 0.75 m by default, or the gate size the radar reports. Gate 0 is the
+  small wedge at the sensor. The scale along the left edge is in m, or in ft
+  on a US customary system, and the numbers just inside that edge are the
+  gate numbers: every gate on the LD2410, every second gate on the LD2412
+  (every third on a narrow card). The fan shows distance only, not
+  direction: the radar does not know which side of the room someone is on.
+  - Each band has two stripes, moving energy inside and still energy
+    outside. A stripe is faint while its energy is below the gate's
+    threshold, stronger as the energy climbs, and solid once the energy is
+    above the threshold.
+  - Gates the radar ignores are hatched and never solid: past Max Move Gate
+    (the moving stripe) or Max Still Gate (the still stripe) on the LD2410,
+    outside Min Gate to Max Gate on the LD2412.
+  - On an MSR, a dashed arc marks each edge of the LD2410 zones, with "Zone
+    1" to "Zone 3" beside the fan. An occupied zone reads "Zone 2 occupied"
+    in bold. The LD2412 has no zones, so its map shows none.
+  - While the radar reports presence, an arc across the whole fan marks the
+    distance it gives, labeled "2.6 m moving", "1.9 m still" or "2.6 m
+    moving and still". The R PRO-1's LD2412 has no usable distance sensor,
+    so its map draws no arc.
+  - The pill beside the switch reads "Presence on" or "Clear", from Radar
+    Target (LD2412 Presence on an R PRO-1). The line under the map says what
+    is above its threshold: "Held on by: moving at gate 3, still at gate 3."
+    while presence is on, "Over threshold: ..." while it is clear, or
+    "Nothing is over its threshold."
+  - Click or tap a gate, or move to it with Tab, to select it. The line
+    under the map then reads "Gate 3 (1.5 to 2.25 m): moving 62 of 40 (over
+    threshold), still 12 of 40.", the energy against the threshold. An
+    ignored gate reads "off". Escape clears the selection; a gate that
+    still has keyboard focus keeps a dark outline. A screen reader hears a
+    gate's name and range when it takes focus and its energies once when it
+    is selected, not on every radar update.
+  - On a card narrower than about 360 px the map is drawn smaller so its
+    text stays readable, and an occupied zone's "occupied" moves under the
+    zone's name.
+  - With Radar Engineering Mode off, the map still shows the gates, the
+    range and the zones, and offers **Turn on Radar Engineering Mode** under
+    the fan. While the radar is offline it reads "Radar unavailable. Waiting
+    for the device to reconnect."
 - **LD2410 Zone Config** (MSR only): Start Zone 1 and End Zone 1 to 3. The
   note under it says the boxes are in cm, also on a US customary system
   ("100 cm is about 3.3 ft"), and that the zones sit back to back: Zone 1
@@ -1964,14 +2009,19 @@ The **distance** and **gate-energy** cards take:
   example `radar_target: binary_sensor.office_presence`. The four gate slots
   (`move_threshold`, `still_threshold`, `move_energy`, `still_energy`) take a
   list with one id per gate; any other value for them is ignored.
-- `distance_unit` (distance card only): the same six units as the strategy
-  option.
+- `distance_unit`: the same six units as the strategy option. The distance
+  card draws in that unit. The gate-energy card's Map view writes its scale
+  in m for `m`, `cm` and `mm` and in ft for `ft`, `in` and `yd`; without it,
+  the map uses ft on a US customary system and m otherwise. The generated
+  dashboard passes the strategy's `distance_unit` to both cards.
 
 A distance or gate-energy card that cannot find its device, or whose device has
 no gate radar (an MTR-1, say), shows "Apollo mmWave Dashboard: device not
 found. Check the card's device configuration." The Gate Energy chart shows
 "Radar unavailable" while the radar is offline, and a button that turns on
-Radar Engineering Mode while the radar is online with the mode off.
+Radar Engineering Mode while the radar is online with the mode off. The
+card's **Chart** / **Map** choice is kept in the browser, per radar, and is
+not a card option.
 
 The calibrate, Radar setup and zone map cards take a `device_id`; `title` is
 display only. The Radar setup card also takes `radar`: `ld2450` (the default)
