@@ -4,6 +4,30 @@ What changed in each release of Apollo mmWave Dashboard, newest first. Setup
 and everyday use are in [README.md](README.md) and
 [docs/configuration.md](docs/configuration.md).
 
+## What changed in 2.5.3
+
+- **Coverage and the History heatmap show time spent under the radar.** On
+  an LD2450 set to **High** or **Ceiling**, someone standing right under or
+  close to the radar is drawn on the wall line. **Coverage** and the
+  History heatmap painted nothing there, and that unseen time still made
+  the rest of the paint fainter. That time is now painted along the wall
+  line, and the paint's depth follows only what is drawn. Nothing changes
+  on **Wall** or in what is stored.
+- **An expanded ceiling strip keeps its buttons clear.** With **Map
+  rotation** turned about 60 to 120 degrees on a ceiling LD2450, **Expand**
+  in a window around 500 px wide and 900 px tall could size the map for one
+  layout and show it in the other, so the zoom buttons covered the far edge
+  of the strip. The expanded map is now always fitted for the width it is
+  shown at.
+- **A height typed as the limit is in range.** On a map in feet, typing
+  3.9 in **Mount height** or 6.6 in **Person height**, the limits the card
+  itself names, showed the out of range note. A value that matches the
+  limit as shown is now accepted without the note.
+- **Docs.** [docs/configuration.md](docs/configuration.md) now says where
+  hold times take the edge of the radar's view on High, Ceiling and a
+  ceiling LD2460, how the map fits each mount, and that the rotation slider
+  is **Map rotation** on Ceiling.
+
 ## What changed in 2.5.2
 
 - **A turned ceiling strip fits its map.** With **Map rotation** turned on
