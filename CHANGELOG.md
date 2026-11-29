@@ -4,6 +4,32 @@ What changed in each release of Apollo mmWave Dashboard, newest first. Setup
 and everyday use are in [README.md](README.md) and
 [docs/configuration.md](docs/configuration.md).
 
+## What changed in 2.6.0
+
+- **Gate map.** The Gate Energy card has a new **Map** view beside the
+  chart, for the LD2410 (MSR-1, MSR-2) and the LD2412 (R PRO-1). Press
+  **Map** at the top of the card. The chart is still what the card opens
+  on, and each browser remembers your choice per radar.
+- **The gates as a fan.** The map draws the radar's view as a fan from the
+  sensor, one band per gate, each as deep as the gate really is, with a
+  scale in m or ft. Every band has two stripes: moving energy inside, still
+  energy outside. A stripe is faint below its threshold and solid above
+  it. The fan shows distance only, not direction.
+- **What holds presence on.** A pill reads "Presence on" or "Clear", and a
+  line under the map names the gates above their thresholds, such as "Held
+  on by: moving at gate 3, still at gate 3." Select a gate with a click, a
+  tap or the keyboard to read its energy against its threshold.
+- **Range, zones and target.** Gates outside the range the radar uses are
+  hatched and never show as triggering. On an MSR, dashed arcs mark the
+  LD2410 zone edges and an occupied zone says so. While the radar reports
+  someone, an arc marks the distance it gives, such as "2.6 m moving". The
+  LD2412 has no zones and no usable distance, so its map shows neither.
+- **`distance_unit` on the gate-energy card.** The generated dashboard now
+  passes its `distance_unit` to the Gate Energy card too, for the map's
+  scale.
+- **Docs.** [docs/configuration.md](docs/configuration.md) describes the
+  Map view under the tuning cards.
+
 ## What changed in 2.5.3
 
 - **Coverage and the History heatmap show time spent under the radar.** On
