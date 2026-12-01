@@ -335,7 +335,7 @@ they are. Tell the zone map how it is mounted and it takes the height out.
    wall."
 3. On **Ceiling**, enter **Ceiling height**. The map then looks straight
    down, with the radar as the dot in the middle and the band it covers
-   running through it: about 6 m long and 1.2 m to each side of the radar
+   running through it: about 5.9 m long and 1.2 m to each side of the radar
    (at 2.7 m). Looking straight down, the radar cannot tell which side of
    it someone is on, so each person shows on both sides, as a solid dot
    and a dashed twin, and a zone turns on when either dot is in it. That

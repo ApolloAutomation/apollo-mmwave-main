@@ -890,7 +890,8 @@ Looking straight down, the LD2450 measures how far to its left or right
 someone is and how far away, but not which side of it they are on. The map
 does not guess. Each person shows on both sides: a solid dot where the
 radar places them and a dashed twin with the same number at the same
-distance on the other side. Right under the radar the two are one dot.
+distance on the other side. Close to the radar's line, where the two dots
+would overlap, they are one dot.
 Trails, **Coverage** and the History heatmap are drawn on both sides too.
 
 A zone can be drawn anywhere on the map, on either side of the radar. It
@@ -922,8 +923,10 @@ both sides of the radar), and a test chip: **Test near and far edge** on
 High, **Test center and edge** on Ceiling. Walk and History use the
 corrected positions too; History is drawn with the mount settings in use
 now, not the ones in use when it was recorded. With **Mark corners by
-walking** on Ceiling, keep to one side of the radar: the corners are
-marked where the solid dot is, and the zone counts on the other side too.
+walking** on Ceiling, walk every corner on the same side of the radar.
+The corners are marked where the solid dot is, so corners walked on both
+sides would all land on one side and squash the zone. The finished zone
+also turns on for someone the same distance out on the other side.
 
 A radar that uses ESPHome's ld2460 component offers **Wall** and
 **Ceiling**. It corrects its own readings for its mount, so it needs no
@@ -1478,11 +1481,16 @@ they cover instead:
 - **High.** The map fits the covered area drawn in place of the cone, and
   the caption reads, for example, "Coverage 0.6 m to 5.9 m out".
 - **Ceiling, LD2450.** The radar is the dot in the middle of the map, and
-  the map fits the band it covers on both sides, so it is wider than tall,
-  with room above and below the band for the buttons in the map's corners.
-  The caption reads, for example, "Coverage 5.9 m long, 1.2 m each side".
-  With **Map rotation** turned near 90 degrees the band runs down the map,
-  and the map is taller than wide, at most 1.5 times its width. The map
+  the map fits the band it covers on both sides, so it is wider than tall:
+  as tall as the band plus the room the buttons in the map's corners need
+  above and below it, and no taller. The caption reads, for example,
+  "Coverage 5.9 m long, 1.2 m each side". With **Map rotation** turned
+  near 90 degrees the band runs down the map, and the map is taller than
+  wide, at most twice its width (1.5 times in **Expand**). Where the
+  browser window is too short for that at the card's width, the map gets
+  narrower and sits in the middle of the card, close around the band,
+  never under 300 px wide. Turned in between, the band lies across the
+  map from corner to corner, and the two other corners stay empty. The map
   fits again when the mount, the ceiling height or the person height
   changes, when you let go of the rotation slider, when the card's width
   changes, and when **Expand** opens, closes or its window changes size.

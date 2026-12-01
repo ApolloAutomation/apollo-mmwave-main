@@ -13,14 +13,17 @@ and everyday use are in [README.md](README.md) and
   radar is the dot at the center, and the band it covers runs through it,
   as far to one side as to the other (about 5.9 m long and 1.2 m to each
   side under a 2.7 m ceiling). The map fits that band at every **Map
-  rotation** and keeps the buttons clear of it, on a phone too.
+  rotation** and keeps the buttons clear of it, on a phone too: it is only
+  as tall as the band and the buttons need, and with the band turned
+  upright the map gets narrower to stay close around it.
 - **Each person shows on both sides.** Looking straight down, the LD2450
   can tell how far left or right of it someone is and how far away, but
   not which side of it they are on. The map no longer picks a side. Each
   person is drawn twice: a solid dot and a dashed twin with the same
-  number, the same distance from the radar on the other side. Right under
-  the radar the two are one dot. Trails, **Coverage** and the History
-  heatmap are drawn on both sides as well.
+  number, the same distance from the radar on the other side. Close to
+  the radar's line, where the two dots would overlap, they are one dot.
+  Trails, **Coverage** and the History heatmap are drawn on both sides as
+  well.
 - **Zones count either side.** A zone can be drawn anywhere on the map. It
   turns on when either of a person's two dots is in it, an ignore zone
   hides a person when either dot is in it, and hold times measure the
