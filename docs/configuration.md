@@ -162,13 +162,13 @@ Copy the URLs from the warning exactly and add each one once, as a module:
 lovelace:
   resource_mode: yaml
   resources:
-    - url: /apollo_mmwave/apollo-radar-tuning.js?v=2.6.0
+    - url: /apollo_mmwave/apollo-radar-tuning.js?v=2.7.0
       type: module
-    - url: /apollo_mmwave/apollo-radar-zone-map-card.js?v=2.6.0
+    - url: /apollo_mmwave/apollo-radar-zone-map-card.js?v=2.7.0
       type: module
 ```
 
-The `?v=` is the integration version, such as `?v=2.6.0`, and nothing else,
+The `?v=` is the integration version, such as `?v=2.7.0`, and nothing else,
 so a bundle's URL changes only when the version does. After every upgrade,
 replace each row's URL with the new one from the warning instead of adding a
 second row. An out-of-date row makes the browser run the bundle twice, once
@@ -186,7 +186,7 @@ Any signed-in user can ask, so the check works for everyone. When the two
 differ, the card says so (the versions here are examples):
 
 - **The page runs older cards:** "Apollo mmWave Dashboard was updated to
-  2.6.1, but this page still runs 2.6.0." (a page from 2.4.1 or earlier
+  2.7.1, but this page still runs 2.7.0." (a page from 2.4.1 or earlier
   says "Apollo mmWave was updated to ...") with a **Reload** button, and
   under it "In the Home Assistant app, if Reload does not help, close the
   app fully and open it again." If the app still shows the old cards after
@@ -195,8 +195,8 @@ differ, the card says so (the versions here are examples):
     cache**.
   - iPhone and iPad: **Settings → Companion app → Debugging → Clear web view
     cache**.
-- **The page runs newer cards:** "Apollo mmWave Dashboard 2.6.0 is
-  installed, but Home Assistant still runs 2.5.3. Restart Home Assistant to
+- **The page runs newer cards:** "Apollo mmWave Dashboard 2.7.0 is
+  installed, but Home Assistant still runs 2.6.0. Restart Home Assistant to
   finish updating." There is no button: restart Home Assistant (Settings →
   System, the power icon in the top right).
 
@@ -835,8 +835,8 @@ An LD2450 offers three mounts:
   with the map like Cone rotation) and **Person height** (default 1 m,
   3.3 ft).
 - **Ceiling**: on the ceiling, looking straight down. Enter **Ceiling
-  height** (2 to 4 m) and **Person height**, and use **Flip room side** if
-  needed (below).
+  height** (2 to 4 m) and **Person height**. The map then looks down from
+  the ceiling, with the radar in the middle (below).
 
 Why heights matter: the LD2450 measures how far away someone is and their
 angle left or right, but not whether they are above or below it. From up
@@ -869,22 +869,40 @@ right, not exact.
 | High | 2.2 m | 30 | 0.6 m to 5.9 m out |
 | High | 2.2 m | 60 | 0 to 2.6 m out |
 | High | 2.7 m | 30 | 0.8 m to 5.8 m out |
-| Ceiling | 2.4 m | | a strip 4.8 m along the wall, 1.0 m into the room |
-| Ceiling | 2.7 m | | a strip 5.9 m along the wall, 1.2 m into the room |
-| Ceiling | 3.0 m | | a strip 6.9 m along the wall, 1.4 m into the room |
+| Ceiling | 2.4 m | | a band 4.8 m long, 1.0 m to each side of the radar |
+| Ceiling | 2.7 m | | a band 5.9 m long, 1.2 m to each side of the radar |
+| Ceiling | 3.0 m | | a band 6.9 m long, 1.4 m to each side of the radar |
 
 Closer than the near edge, people are under the radar's view: tilt it down
-more to see closer. A ceiling LD2450 sees a narrow strip, good for a
-hallway, a bedside or a doorway; for a whole room, mount it high on a wall
-and choose High.
+more to see closer. A ceiling LD2450 only sees that band, not the whole
+room: good for a hallway, a bedside or a doorway. For a whole room, mount
+it high on a wall and choose High.
 
-**One side only, on a ceiling.** Looking straight down, the LD2450 cannot
-tell which side of it someone is on, so the map shows everyone on one side,
-the room side, with a dashed wall line under the radar. Mount it near a
-wall, turned so that walking along the wall moves your dot left and right.
-Everyone in the room is then on the room side. If people show up past the
-wall line, turn on **Flip room side**. Zones stay where they are when you
-flip it, so redraw any zone drawn for the other side.
+**The ceiling map, and both sides at once.** On Ceiling the map looks
+straight down, like the LD2460's round ceiling map: the radar is the dot
+in the middle and the band it covers runs through it, as far to one side
+as to the other. The band is longest along the direction in which the
+radar tells left from right, 5.9 m under a 2.7 m ceiling and a little
+longer at its edges. Use **Map rotation** to turn it the way it lies in
+the room.
+
+Looking straight down, the LD2450 measures how far to its left or right
+someone is and how far away, but not which side of it they are on. The map
+does not guess. Each person shows on both sides: a solid dot where the
+radar places them and a dashed twin with the same number at the same
+distance on the other side. Right under the radar the two are one dot.
+Trails, **Coverage** and the History heatmap are drawn on both sides too.
+
+A zone can be drawn anywhere on the map, on either side of the radar. It
+turns on when either of a person's two dots is inside it, and an ignore
+zone hides a person when either dot is inside it. So a zone over a bed on
+one side also counts someone standing at the same distance on the other
+side. If that matters, mount the radar so that the other side is a wall or
+a place nobody stands, or use High.
+
+Zones saved in 2.5 or 2.6, when the map showed one side only, keep working
+as they were, with or without the old **Flip room side** setting. That
+setting is gone from Map settings; a saved value is kept and ignored.
 
 **How accurate.** Positions are least accurate close under the radar,
 where a small error in the reading becomes a larger one on the floor, and
@@ -899,10 +917,13 @@ Ceiling mount they do not line up with the map. Leave Zone Type on
 **Disabled** and draw zones on the map instead.
 
 **Tools.** High and Ceiling each offer **Add coverage zone**, which saves a
-zone shaped like everything the radar covers, and a test chip: **Test near
-and far edge** on High, **Test wall line and edge** on Ceiling. Walk and
-History use the corrected positions too; History is drawn with the mount
-settings in use now, not the ones in use when it was recorded.
+zone shaped like everything the radar covers (on Ceiling, the whole band on
+both sides of the radar), and a test chip: **Test near and far edge** on
+High, **Test center and edge** on Ceiling. Walk and History use the
+corrected positions too; History is drawn with the mount settings in use
+now, not the ones in use when it was recorded. With **Mark corners by
+walking** on Ceiling, keep to one side of the radar: the corners are
+marked where the solid dot is, and the zone counts on the other side too.
 
 A radar that uses ESPHome's ld2460 component offers **Wall** and
 **Ceiling**. It corrects its own readings for its mount, so it needs no
@@ -923,7 +944,9 @@ whole-room zone** (a square or a circle) and **Test center and edge**.
 The settings are also fields of the `apollo_mmwave.update_zone` service:
 `mount` (`wall`, `high` or `ceiling`), `ceiling_height_mm`,
 `mount_height_mm`, `tilt_deg`, `target_height_mm` and `flip_room_side`.
-Sending a default value removes the saved value.
+Sending a default value removes the saved value. `flip_room_side` is kept
+for automations written for 2.5 and 2.6: it is still accepted and saved,
+and since 2.7.0 it changes nothing.
 
 ### What the map shows
 
@@ -1454,14 +1477,15 @@ they cover instead:
 
 - **High.** The map fits the covered area drawn in place of the cone, and
   the caption reads, for example, "Coverage 0.6 m to 5.9 m out".
-- **Ceiling, LD2450.** The map fits the strip the radar covers, so it is
-  short and wide, with room under the strip for the buttons in the map's
-  bottom corners. With **Map rotation** turned near 90 degrees the strip
-  runs down the map, and the map is taller than wide, at most 1.5 times its
-  width. The map fits again when the mount, the ceiling height or the
-  person height changes, when you let go of the rotation slider, when the
-  card's width changes, and when **Expand** opens, closes or its window
-  changes size.
+- **Ceiling, LD2450.** The radar is the dot in the middle of the map, and
+  the map fits the band it covers on both sides, so it is wider than tall,
+  with room above and below the band for the buttons in the map's corners.
+  The caption reads, for example, "Coverage 5.9 m long, 1.2 m each side".
+  With **Map rotation** turned near 90 degrees the band runs down the map,
+  and the map is taller than wide, at most 1.5 times its width. The map
+  fits again when the mount, the ceiling height or the person height
+  changes, when you let go of the rotation slider, when the card's width
+  changes, and when **Expand** opens, closes or its window changes size.
 - **Ceiling, LD2460.** The map is a square with the radar in the middle,
   and the caption starts "Coverage" and ends "around the radar".
 
@@ -1642,9 +1666,11 @@ How a hold works:
   [Mounting: Wall, High or Ceiling](#mounting-wall-high-or-ceiling)). On
   **Wall** it is taken as 6 m and 120 degrees. For an LD2450 on **High** or
   **Ceiling** it is the edge of the covered area drawn on the map, except
-  where that edge runs along the wall line: nobody walks out through the
-  wall, or across the line under a ceiling radar, so someone standing right
-  under it is not at an edge. For an LD2460 on a ceiling it is the circle
+  where a High mount's edge runs along its wall: nobody walks out through
+  the wall. A ceiling LD2450's band reaches both ways from the radar, so
+  someone standing right under it is not at an edge, and a zone's edge is
+  measured from whichever of their two dots is inside the zone. For an
+  LD2460 on a ceiling it is the circle
   under the radar, up to 4 m out, that **Ceiling height** sets.
 - Walking out of a zone into the room turns it off within about 3 seconds,
   usually as soon as the radar reports you outside it. Walking out of the

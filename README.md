@@ -333,14 +333,15 @@ they are. Tell the zone map how it is mounted and it takes the height out.
    the room is mostly seated. The map draws what the radar covers and
    says how far, such as "Covers from about 0.6 m to 5.9 m out from the
    wall."
-3. On **Ceiling**, enter **Ceiling height**. Looking straight down, the
-   radar cannot tell which side of it someone is on, so mount it near a
-   wall, turned so walking along the wall moves your dot left and right.
-   Everyone then shows on the room side; if they show past the wall line,
-   turn on **Flip room side**. A ceiling LD2450 sees a strip about 6 m
-   along the wall and 1.2 m into the room (at 2.7 m), which suits a hallway
-   or a bedside; for a whole room, choose High.
-4. Press **Test near and far edge** (High) or **Test wall line and edge**
+3. On **Ceiling**, enter **Ceiling height**. The map then looks straight
+   down, with the radar as the dot in the middle and the band it covers
+   running through it: about 6 m long and 1.2 m to each side of the radar
+   (at 2.7 m). Looking straight down, the radar cannot tell which side of
+   it someone is on, so each person shows on both sides, as a solid dot
+   and a dashed twin, and a zone turns on when either dot is in it. That
+   band suits a hallway or a bedside; for a whole room, mount the sensor
+   high on a wall and choose High.
+4. Press **Test near and far edge** (High) or **Test center and edge**
    (Ceiling) and walk to check, then **Add coverage zone** or draw your
    zones.
 
@@ -352,7 +353,7 @@ See [Mounting: Wall, High or Ceiling](docs/configuration.md#mounting-wall-high-o
 
 ![The zone map card in feet for an LD2450 on a high mount: the map shows what the radar covers, a shape that starts a little out from the wall line at the top and widens to a rounded far edge, with target 1 near the top and target 2 further out to the left; Expand sits in the map's top-right corner. Under the map: Coverage and Test near and far edge, Zones with Add zone and Add coverage zone, then Map settings open with Mounted on set to High among Wall, High and Ceiling, In use: High, as chosen here., Mount height 7.2 ft, the Tilt down: 30° slider with its hint, Person height 3.3 ft with its hint, and Covers from about 1.8 ft to 19.3 ft out from the wall.](https://raw.githubusercontent.com/ApolloAutomation/apollo-mmwave-main/main/docs/images/apollo-mmwave-zone-map-mounts-2.5.0.png)
 
-![The zone map card in feet for an LD2450, Map settings open: the map first shows the wall cone with Mounted on set to Wall and target 1 inside the cone. Ceiling is clicked: the cone becomes a wide, shallow strip under a horizontal wall line with the radar on it, and Ceiling height 8.9 ft, Person height 3.3 ft, the box that explains why everyone shows on one side, and an unticked Flip room side appear. Target 1 walks along the strip from left to right with a fading trail. Flip room side is ticked: the strip moves to the other side of the wall line and target 1 follows it, then walks on.](https://raw.githubusercontent.com/ApolloAutomation/apollo-mmwave-main/main/docs/images/apollo-mmwave-zone-map-ceiling-2.5.0.gif)
+![The zone map card in feet for an LD2450 on a ceiling, Map settings open: the map looks straight down, with the radar as a dot in the middle and the band it covers running through it to both sides. Target 1 shows twice, as a solid dot inside the Bed zone, which is lit, and as a dashed twin with the same number at the same distance on the other side of the radar; target 2 shows the same way, closer to the radar. Under the map: Coverage and Test center and edge, Zones with the Bed zone's editor, then Map settings with Mounted on set to Ceiling among Wall, High and Ceiling, Ceiling height 8.9 ft, Person height 3.3 ft, the box that explains why each person shows on both sides, Covers a band about 19.3 ft long and 3.9 ft to each side of the radar., and the note that a ceiling sensor of this kind only sees that band.](https://raw.githubusercontent.com/ApolloAutomation/apollo-mmwave-main/main/docs/images/apollo-mmwave-zone-map-ceiling-2.7.0.png)
 
 ![The zone map card in feet for an LD2460 on a ceiling: a circle centered on the radar with targets 1 and 2 inside it. Add whole-room zone is clicked and Zone 1 fills the circle. Test center and edge is clicked: with two people in view it asks that only the person testing stay in the room, then target 1 walks to the center and the Right under the radar check is ticked with You are right under the radar. It sees you here., then walks out toward the edge, the message giving the distance from the spot under the radar and from the edge, until At the edge is ticked too.](https://raw.githubusercontent.com/ApolloAutomation/apollo-mmwave-main/main/docs/images/apollo-mmwave-ld2460-ceiling-2.5.0.gif)
 
