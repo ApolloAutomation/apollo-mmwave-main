@@ -39,7 +39,7 @@ def _fields(geom: mounts.MountGeometry) -> dict:
         "tilt_deg": geom.tilt_deg,
         "target_height_mm": geom.target_height_mm,
         "dz_mm": geom.dz_mm,
-        "flip": geom.flip,
+        "mirrored": geom.mirrored,
     }
 
 
@@ -85,9 +85,15 @@ def test_mount_geometry(case) -> None:
 
 @pytest.mark.parametrize("case", CASES["floor"])
 def test_floor_point(case) -> None:
-    """Within 0.1 mm of the shared numbers."""
-    point = mounts.floor_point(_geom(case["geometry"]), case["x"], case["y"])
+    """Within 0.1 mm of the shared numbers, and its twin on a ceiling."""
+    geom = _geom(case["geometry"])
+    point = mounts.floor_point(geom, case["x"], case["y"])
     assert point == pytest.approx(tuple(case["expect"]), abs=0.1)
+    twin = mounts.twin_point(geom, *point)
+    if case["twin"] is None:
+        assert twin is None
+    else:
+        assert twin == pytest.approx(tuple(case["twin"]), abs=0.1)
 
 
 @pytest.mark.parametrize("case", CASES["footprint"])
@@ -149,20 +155,42 @@ def test_high_corrects_the_spec_table() -> None:
         assert mounts.floor_point(geom, 0, reported)[1] == pytest.approx(forward)
 
 
-def test_flip_mirrors_the_ceiling_outline() -> None:
-    """Flip room side puts the whole strip on the other side."""
-    plain = mounts.footprint(
-        mounts.mount_geometry("ld2450", None, {"mount": "ceiling"})
+def test_a_ceiling_outline_reaches_both_sides_of_the_radar() -> None:
+    """The band is its own mirror image, the radar in its middle."""
+    geom = mounts.mount_geometry("ld2450", None, {"mount": "ceiling"})
+    view = mounts.footprint(geom)
+    assert view is not None
+    right = view.outline[: len(view.outline) // 2]
+    for (x, y), (other_x, other_y) in zip(right, reversed(right), strict=True):
+        assert (x, y) == pytest.approx((other_x, -other_y))
+    assert min(y for _x, y in view.outline) == pytest.approx(-view.y_far)
+    assert max(y for _x, y in view.outline) == pytest.approx(view.y_far)
+    assert hold.coverage_edge_distance_mm(0, 0, view) == pytest.approx(view.y_far)
+
+
+def test_a_stored_flip_changes_nothing() -> None:
+    """2.5 and 2.6 saved flip_room_side; it is read and has no effect."""
+    plain = mounts.mount_geometry("ld2450", None, {"mount": "ceiling"})
+    flipped = mounts.mount_geometry(
+        "ld2450", None, {"mount": "ceiling", "flip_room_side": True}
     )
-    flipped = mounts.footprint(
-        mounts.mount_geometry(
-            "ld2450", None, {"mount": "ceiling", "flip_room_side": True}
-        )
-    )
-    assert plain is not None
-    assert flipped is not None
-    assert sorted(plain.outline) == sorted((x, -y) for x, y in flipped.outline)
-    assert all(y <= 0 for _x, y in flipped.outline)
+    assert flipped == plain
+    assert plain.mirrored is True
+    assert mounts.floor_point(flipped, 800, 2000)[1] > 0
+    assert mounts.footprint(flipped) == mounts.footprint(plain)
+
+
+def test_only_a_ceiling_ld2450_is_mirrored() -> None:
+    """High, Wall and every LD2460 know which side someone is on."""
+    for tracker, mode, entry in [
+        ("ld2450", None, {"mount": "high"}),
+        ("ld2450", None, {}),
+        ("ld2460", "top", {"mount": "ceiling"}),
+        ("ld2460", None, {"mount": "ceiling"}),
+    ]:
+        geom = mounts.mount_geometry(tracker, mode, entry)
+        assert geom.mirrored is False
+        assert mounts.twin_point(geom, 100, 200) is None
 
 
 def test_ld2460_coverage_is_the_ported_view() -> None:
@@ -177,7 +205,7 @@ def test_ld2460_coverage_is_the_ported_view() -> None:
 
 @pytest.mark.parametrize("flip", [False, True])
 @pytest.mark.parametrize("turn", [0, 30, 90, 180, -45])
-def test_someone_on_the_wall_line_is_in_the_coverage_zone(flip, turn) -> None:
+def test_someone_under_the_radar_is_in_the_coverage_zone(flip, turn) -> None:
     """The card's zone, turned and rounded, takes in the line under the radar."""
     geom = mounts.mount_geometry(
         "ld2450", None, {"mount": "ceiling", "flip_room_side": flip}

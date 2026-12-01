@@ -25,7 +25,7 @@ IMAGE_URL = re.compile(
 )
 
 # Every image the README of a published release (2.2.6, 2.2.7, 2.3.0, 2.4.0,
-# 2.4.1, 2.4.2 and 2.5.0) links, with the SHA-256 of the file as those
+# 2.4.1, 2.4.2, 2.5.0 and 2.7.0) links, with the SHA-256 of the file as those
 # releases were tagged.
 # The pull request that makes a release adds the images its README links that
 # are not here yet.
@@ -93,6 +93,10 @@ PUBLISHED_IMAGES = {
     ),
     "apollo-mmwave-zone-map-mounts-2.5.0.png": (
         "c940db82450310128aa9937c9012b64c76c0767266ffd8c17013c619cbfa90b3"
+    ),
+    # 2.7.0
+    "apollo-mmwave-zone-map-ceiling-2.7.0.png": (
+        "d7263ff649bcf6438fbc55c361fcf3fec8469cef9eff4be93fff3821f6ed9b55"
     ),
 }
 

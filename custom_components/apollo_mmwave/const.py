@@ -168,7 +168,7 @@ STORE_TARGET_HEIGHT_MM = "target_height_mm"
 TARGET_HEIGHT_DEFAULT_MM = 1000
 TARGET_HEIGHT_MIN_MM = 0
 TARGET_HEIGHT_MAX_MM = 2000
-# Stored only as True.
+# Stored only as True. Unused since 2.7.0.
 STORE_FLIP_ROOM_SIDE = "flip_room_side"
 # Least drop from radar to person.
 MIN_DROP_MM = 500
@@ -180,7 +180,7 @@ CEILING_TILT_DEG = 90
 FOOTPRINT_STEPS = 24
 # Fits POLYGON_MAX_POINTS: 2 * (15 + 1) points.
 COVERAGE_ZONE_STEPS = 15
-# A coverage zone reaches this far past the wall line.
+# A High coverage zone reaches this far past its wall.
 COVERAGE_ZONE_WALL_MARGIN_MM = 50
 
 # Attribute / data keys. Persisted coordinates are rounded to whole mm

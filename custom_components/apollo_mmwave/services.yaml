@@ -168,7 +168,7 @@ update_zone:
           unit_of_measurement: mm
     flip_room_side:
       name: Flip Room Side
-      description: "Looking straight down, an LD2450 cannot tell which side of it someone is on, so a ceiling mount shows everyone on one side. Mount it near a wall and turn this on if people show up past the wall line. Off is the default and is not stored. Device-wide."
+      description: "No longer used. Looking straight down, an LD2450 cannot tell which side of it someone is on, so since 2.7.0 a ceiling mount counts a person in a zone on either side of the radar, and this changes nothing. It is still accepted and stored, so older automations keep working. Device-wide."
       required: false
       selector:
         boolean: {}

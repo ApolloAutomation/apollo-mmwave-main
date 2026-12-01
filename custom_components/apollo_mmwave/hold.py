@@ -68,7 +68,11 @@ movement recorder see it, with its slot in the radar's pair list, its position
 in millimeters in the raw sensor frame, the floor point a high or ceiling
 LD2450's height correction gives (``mounts.floor_point``), and that point
 rotated into the map frame by the radar's ``rotation_deg``. The edge of
-the radar's view is measured in the floor frame. ``targets.masked_readings`` builds
+the radar's view is measured in the floor frame. A ceiling LD2450 cannot
+tell which side of itself someone is on, so its readings carry a ``twin``,
+the same point on the other side: either one inside a zone puts the person
+in it, and rule 2 measures the zone's edge from whichever is inside
+(``folded_edge_distance_mm``). ``targets.masked_readings`` builds
 them. Nothing here imports Home Assistant and time is passed in, as seconds of
 ``time.monotonic()``, so the rules can be tested with plain numbers.
 """
@@ -179,6 +183,7 @@ class Footprint:
 
     Floor frame: the radar's foot at (0, 0), Y out from the wall. The
     outline is counter-clockwise; y_near and y_far bound the covered band.
+    A ceiling's band reaches y_far to both sides: its y_near is -y_far.
     """
 
     y_near: float
@@ -215,6 +220,13 @@ class Reading:
     # Floor frame (mounts.floor_point) of raw and written; None is raw.
     floor: tuple[float, float] | None = None
     written_floor: tuple[float, float] | None = None
+    # Map frame: a ceiling LD2450 target's other place.
+    twin: tuple[float, float] | None = None
+
+    @property
+    def places(self) -> tuple[tuple[float, float], ...]:
+        """Return every map point the target may be at: one, or both sides."""
+        return (self.map,) if self.twin is None else (self.map, self.twin)
 
     @property
     def latest(self) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -328,7 +340,7 @@ class Occupant:
     def _walking(self) -> bool:
         # Whether this person's last reports show steps of walking. Raw
         # frame: a High or Ceiling floor point blows a still person's
-        # jitter up near the wall line, where Y changes far more than y.
+        # jitter up near Y = 0, where Y changes far more than y.
         seen_t, _map, _floor, here = self.reports[-1]
         before = self._report_by(seen_t - HOLD_ANCHOR_STEP_S)
         if before is None or seen_t - before[0] > HOLD_MOTION_WINDOW_S:
@@ -464,21 +476,29 @@ def _segment_distance(
     return math.hypot(x - (start[0] + t * dx), y - (start[1] + t * dy))
 
 
-def _polygon_edge_distance(polygon: Any, x: float, y: float) -> float:
+def _polygon_vertices(polygon: Any) -> list[tuple[float, float]] | None:
+    # A polygon's corners; None when unmeasurable.
     if not isinstance(polygon, dict):
-        return math.inf
+        return None
     points = polygon.get(ATTR_POINTS)
     if not isinstance(points, list) or len(points) < POLYGON_MIN_POINTS:
-        return math.inf
+        return None
     vertices: list[tuple[float, float]] = []
     for point in points:
         if not isinstance(point, dict):
-            return math.inf
+            return None
         px = _number(point.get("x"))
         py = _number(point.get("y"))
         if px is None or py is None:
-            return math.inf
+            return None
         vertices.append((px, py))
+    return vertices
+
+
+def _polygon_edge_distance(polygon: Any, x: float, y: float) -> float:
+    vertices = _polygon_vertices(polygon)
+    if vertices is None:
+        return math.inf
     return min(
         _segment_distance(x, y, start, end)
         for start, end in pairwise([*vertices, vertices[0]])
@@ -503,7 +523,40 @@ def edge_distance_mm(shape: Any, data: Any, x: float, y: float) -> float:
     return math.inf if measure is None else measure(data, x, y)
 
 
-# How close to Y = 0 counts as on the wall line.
+def _inside_zone(shape: Any, data: Any, x: float, y: float, edge: float) -> bool:
+    # Only rect and ellipse distances are signed.
+    vertices = _polygon_vertices(data) if shape == SHAPE_POLYGON else None
+    if vertices is None:
+        return edge >= 0
+    return _inside_outline(tuple(vertices), x, y)
+
+
+def folded_edge_distance_mm(
+    shape: Any,
+    data: Any,
+    point: tuple[float, float],
+    twin: tuple[float, float],
+) -> float:
+    """
+    Return a zone's edge distance for someone at ``point`` or at ``twin``.
+
+    Map frame, for a ceiling LD2450, which cannot tell the two places
+    apart. Either place inside the zone puts the person in it, so the edge
+    they are near is the one of the place that is inside, and with both
+    inside they are as deep as the deeper one. With neither inside, the
+    nearer edge counts.
+    """
+    here = edge_distance_mm(shape, data, *point)
+    there = edge_distance_mm(shape, data, *twin)
+    inside = [
+        edge
+        for edge, place in ((here, point), (there, twin))
+        if _inside_zone(shape, data, *place, edge)
+    ]
+    return max(inside) if inside else min(here, there)
+
+
+# Y this near 0 is on High's wall line.
 _WALL_LINE_MM = 1e-6
 
 
@@ -533,11 +586,11 @@ def coverage_edge_distance_mm(
     whatever the radar's rotation. 0 for a point outside the view.
 
     A footprint side on Y = 0 is the wall line: the wall a High LD2450
-    hangs on, or the line under a ceiling one, which folds everyone onto
-    the room side. Nobody walks out across it, so a point on it counts as
-    inside and the distance is to the other sides. Someone standing right
-    under a ceiling radar is then far from the edge, not on it, and a
-    point past it, where a walker's way on can lead, folds back across it.
+    hangs on. Nobody walks out across it, so a point on it counts as
+    inside and the distance is to the other sides, and a point past it,
+    where a walker's way on can lead, folds back across it. A ceiling
+    LD2450's footprint has no such side: it reaches both ways from the
+    radar, so someone right under it is far from the edge.
     """
     if isinstance(coverage, Footprint):
         outline = coverage.outline
@@ -545,9 +598,8 @@ def coverage_edge_distance_mm(
             return 0.0
         sides = list(zip(outline, (*outline[1:], outline[0]), strict=True))
         if any(_wall_side(start, end) for start, end in sides):
-            # Fold onto the room side; flipped outlines lie below.
-            room = max(point[1] for point in outline) > _WALL_LINE_MM
-            y = abs(y) if room else -abs(y)
+            # Fold back onto the room side.
+            y = abs(y)
         on_wall = abs(y) <= _WALL_LINE_MM and any(
             _wall_side(start, end)
             and min(start[0], end[0]) <= x <= max(start[0], end[0])
@@ -677,8 +729,13 @@ class HoldTracker:
         data: Any,
         *,
         coverage: Coverage | Footprint = SIDE_COVERAGE,
+        mirror: Callable[[float, float], tuple[float, float]] | None = None,
     ) -> bool:
-        """Run one evaluation and report whether the zone reads on."""
+        """
+        Run one evaluation and report whether the zone reads on.
+
+        ``mirror`` maps a map point to its twin on a ceiling LD2450.
+        """
         if inside:
             occupants: dict[int, Occupant] = {}
             for reading in inside:
@@ -710,7 +767,7 @@ class HoldTracker:
                 person
                 for index, person in enumerate(people)
                 if index not in matched
-                and not self._exited(person, shape, data, coverage)
+                and not self._exited(person, shape, data, coverage, mirror)
             ]
             return bool(self.pending)
         if not self.pending:
@@ -784,13 +841,24 @@ class HoldTracker:
         return matched
 
     def _exited(
-        self, person: Occupant, shape: Any, data: Any, coverage: Coverage | Footprint
+        self,
+        person: Occupant,
+        shape: Any,
+        data: Any,
+        coverage: Coverage | Footprint,
+        mirror: Callable[[float, float], tuple[float, float]] | None = None,
     ) -> bool:
         # Rule 2, read at the moment the zone emptied.
         if self.empty_since is None or not person.moving_at(self.empty_since):
             return False
+
+        def zone_edge(point: tuple[float, float]) -> float:
+            if mirror is None:
+                return edge_distance_mm(shape, data, *point)
+            return folded_edge_distance_mm(shape, data, point, mirror(*point))
+
         return any(
-            edge_distance_mm(shape, data, *point) <= HOLD_EXIT_MARGIN_MM
+            zone_edge(point) <= HOLD_EXIT_MARGIN_MM
             or coverage_edge_distance_mm(*floor, coverage) <= HOLD_EXIT_MARGIN_MM
             for point, floor in person.exit_path(self.empty_since)
         )

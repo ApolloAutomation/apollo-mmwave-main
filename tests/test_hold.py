@@ -21,6 +21,7 @@ from custom_components.apollo_mmwave.hold import (
     Reading,
     coverage_edge_distance_mm,
     edge_distance_mm,
+    folded_edge_distance_mm,
     half_vanished,
 )
 from custom_components.apollo_mmwave.trackers import ceiling_radius_mm
@@ -902,13 +903,13 @@ def test_a_ceiling_strip_ends_along_the_wall(point, held) -> None:
 
 @pytest.mark.parametrize("flip", [False, True])
 def test_someone_under_a_ceiling_ld2450_is_held(flip) -> None:
-    """The wall line is no exit: right under the radar is mid view."""
+    """The radar's line is no exit: right under it is mid view."""
     geom = mounts.mount_geometry(
         "ld2450", None, {"mount": "ceiling", "flip_room_side": flip}
     )
     zone = {"x_min": -6000, "x_max": 6000, "y_min": -6000, "y_max": 6000}
     tracker = HoldTracker()
-    # Raw y under dz: floor Y is 0, on the wall line.
+    # Raw y under dz: floor Y is 0.
     under = (0.0, -0.0 if flip else 0.0)
     tracker.step(0.0, [Reading(0, (0, 1500), under, floor=under)], [], "rect", zone)
     coverage = mounts.coverage_for(geom)
@@ -980,7 +981,7 @@ def test_a_way_on_past_the_wall_line_folds_back_into_view() -> None:
 
 
 def test_a_walk_toward_the_line_under_a_ceiling_ld2450_is_held() -> None:
-    """Lost heading across the wall line, 50 mm short of it: no exit."""
+    """Lost heading for the radar's line, 50 mm short: no exit."""
     geom = mounts.mount_geometry("ld2450", None, {"mount": "ceiling"})
     zone = {"x_min": -3000, "x_max": 3000, "y_min": -3000, "y_max": 3000}
     walk = [(100, 1100 - 150 * step) for step in range(8)]
@@ -990,3 +991,104 @@ def test_a_walk_toward_the_line_under_a_ceiling_ld2450_is_held() -> None:
         tracker.step(index * STEP_S, [reading], [], "rect", zone)
     coverage = mounts.coverage_for(geom)
     assert tracker.step(len(walk) * STEP_S, [], [], "rect", zone, coverage=coverage)
+
+
+# A far side zone: Y -1150 to -50.
+FAR_SIDE = {"x_min": -1000, "x_max": 1000, "y_min": -1150, "y_max": -50}
+
+
+def _mirror(x: float, y: float) -> tuple[float, float]:
+    """Return a ceiling LD2450's twin of a map point, rotation 0."""
+    return x, -y
+
+
+def test_a_reading_is_at_one_place_or_at_both_sides() -> None:
+    """Only a ceiling LD2450's reading carries a twin."""
+    assert Reading(0, (0, 2000), (0, 1054)).places == ((0, 1054),)
+    both = Reading(0, (0, 2000), (0, 1054), twin=(0, -1054))
+    assert both.places == ((0, 1054), (0, -1054))
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        # Only the twin is inside: its edge counts.
+        ("rect", FAR_SIDE, (0, 600), 550),
+        ("rect", FAR_SIDE, (0, -600), 550),
+        ("rect", FAR_SIDE, (950, 600), 50),
+        # Both inside: as deep as the deeper one.
+        ("rect", {**FAR_SIDE, "y_min": -500, "y_max": 2000}, (0, 100), 600),
+        ("rect", {**FAR_SIDE, "y_min": -2000, "y_max": 2000}, (0, 1900), 100),
+        # Neither inside: outside, by the signed rect distance.
+        ("rect", FAR_SIDE, (0, 1300), -1350),
+        ("ellipse", {"cx": 0, "cy": -600, "rx": 800, "ry": 400}, (0, 500), 300),
+    ],
+)
+def test_folded_edge_distance(case) -> None:
+    """Either place inside the zone puts the person in it."""
+    shape, data, point, expected = case
+    twin = _mirror(*point)
+    assert folded_edge_distance_mm(shape, data, point, twin) == pytest.approx(expected)
+    assert folded_edge_distance_mm(shape, data, twin, point) == pytest.approx(expected)
+
+
+def test_folded_edge_distance_of_a_polygon() -> None:
+    """A polygon's distance has no sign, so inside is tested by its corners."""
+    triangle = {
+        "points": [
+            {"x": -1000, "y": -100},
+            {"x": 1000, "y": -100},
+            {"x": 0, "y": -2100},
+        ]
+    }
+    # The twin is inside; the other place is not.
+    assert folded_edge_distance_mm("polygon", triangle, (0, 600), (0, -600)) == (
+        pytest.approx(500)
+    )
+    assert edge_distance_mm("polygon", triangle, 0, -600) == pytest.approx(500)
+    assert edge_distance_mm("polygon", triangle, 0, 600) == pytest.approx(700)
+    # Neither inside: the nearer edge.
+    assert folded_edge_distance_mm("polygon", triangle, (0, 50), (0, -50)) == (
+        pytest.approx(50)
+    )
+    # Nobody walks out of an unmeasurable shape.
+    assert folded_edge_distance_mm("polygon", {}, (0, 600), (0, -600)) == math.inf
+    assert folded_edge_distance_mm("star", None, (0, 600), (0, -600)) == math.inf
+
+
+def _ceiling_walk(points: list[tuple[float, float]]) -> HoldTracker:
+    """Return a tracker after someone walked `points`, in FAR_SIDE by twin."""
+    tracker = HoldTracker()
+    for index, point in enumerate(points):
+        reading = dataclasses.replace(
+            _floor_reading(0, point, 1700), twin=_mirror(*point)
+        )
+        assert tracker.step(index * STEP_S, [reading], [], "rect", FAR_SIDE)
+    return tracker
+
+
+def test_a_ceiling_walker_deep_in_a_zone_on_the_twins_side_is_held() -> None:
+    """Their own side of the map is outside the zone; that is no exit."""
+    geom = mounts.mount_geometry("ld2450", None, {"mount": "ceiling"})
+    coverage = mounts.coverage_for(geom)
+    # Along the zone's middle, 550 mm from its edges.
+    walk = [(-900 + 100 * step, 600) for step in range(8)]
+    lost = len(walk) * STEP_S
+    tracker = _ceiling_walk(walk)
+    assert tracker.step(
+        lost, [], [], "rect", FAR_SIDE, coverage=coverage, mirror=_mirror
+    )
+    # Unfolded, the same walk reads as an exit.
+    tracker = _ceiling_walk(walk)
+    assert not tracker.step(lost, [], [], "rect", FAR_SIDE, coverage=coverage)
+
+
+def test_a_ceiling_walker_at_the_edge_of_a_zone_on_the_twins_side_exits() -> None:
+    """Lost 50 mm from the zone's end, walking toward it: gone."""
+    geom = mounts.mount_geometry("ld2450", None, {"mount": "ceiling"})
+    coverage = mounts.coverage_for(geom)
+    walk = [(-100 + 150 * step, 600) for step in range(8)]
+    tracker = _ceiling_walk(walk)
+    assert not tracker.step(
+        len(walk) * STEP_S, [], [], "rect", FAR_SIDE, coverage=coverage, mirror=_mirror
+    )

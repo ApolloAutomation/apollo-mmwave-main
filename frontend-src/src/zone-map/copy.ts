@@ -274,6 +274,9 @@ export const WALK_HINT_START =
 export const WALK_HINT_START_CEILING =
   "Stand still in one corner of the room or zone for about 3 seconds, then press Corner here. Corners can be on any side of the radar.";
 export const WALK_HINT_NOBODY_CEILING = "Nobody is on the map. Walk under the radar.";
+// Under a ceiling LD2450, which cannot tell sides apart.
+export const WALK_HINT_START_MIRRORED =
+  "Stand still in one corner of the zone for about 3 seconds, then press Corner here. Walk every corner on the same side of the radar. The radar cannot tell its two sides apart, so a zone walked on one side also turns on for someone the same distance out on the other side.";
 
 /** The Walk hint once `n` corners are marked (`n` is 1 or more). */
 export function walkHintNext(n: number): string {
@@ -421,18 +424,15 @@ export function highCoverageLine(near: string, far: string): string {
 export const HIGH_NEAR_NOTE =
   "Closer than that, people are under the radar's view. Tilt it down more to see closer.";
 
-/** Ceiling: the strip a straight-down LD2450 sees. */
-export function ceilingStripLine(length: string, depth: string): string {
-  return `Covers a strip about ${length} along the wall and ${depth} into the room.`;
+/** Ceiling: the band a straight-down LD2450 sees. */
+export function ceilingBandLine(length: string, side: string): string {
+  return `Covers a band about ${length} long and ${side} to each side of the radar.`;
 }
 
 export const CEILING_SIDE_EXPLAIN =
-  "Looking straight down, this radar cannot tell which side of it someone is on, so it shows everyone on one side. Mount it near a wall, turned so walking along the wall moves your dot left and right. Everyone in the room is then on the room side. If people show up past the wall line, turn on Flip room side.";
-export const FLIP_ROOM_SIDE_LABEL = "Flip room side";
-export const FLIP_ROOM_SIDE_ZONES =
-  "Zones stay where they are, so redraw any zone drawn for the other side.";
-export const CEILING_STRIP_NOTE =
-  "A ceiling sensor of this kind sees a narrow strip. For a whole room, mount it high on a wall and choose High.";
+  "Looking straight down, this radar cannot tell which side of it a person is on, so each person shows on both sides: a solid dot and a dashed twin. A zone turns on when either dot is in it.";
+export const CEILING_BAND_NOTE =
+  "A ceiling sensor of this kind only sees that band, not the whole room. For a whole room, mount it high on a wall and choose High.";
 export const ACCURACY_NOTE =
   "Positions are worked out from the mount height and person height. They are least accurate close under the radar and for people sitting or lying down.";
 export const FIRMWARE_ZONES_NOTE =
@@ -449,26 +449,36 @@ export const COVERAGE_ZONE_HINT =
   "Gives this zone the shape of everything the radar covers at this mount.";
 export const COVERAGE_SHAPE_LABEL = "Coverage";
 
-/** The range label over a High or Ceiling footprint. */
+/** The range label over a High footprint. */
 export function footprintRangeLabel(near: string, far: string): string {
   return `Coverage ${near} to ${far} out`;
 }
 
-// Test near and far edge, and Test wall line and edge.
+/** The range label over a ceiling LD2450's band. */
+export function ceilingBandRangeLabel(length: string, side: string): string {
+  return `Coverage ${length} long, ${side} each side`;
+}
+
+// Test near and far edge, on High.
+// A ceiling LD2450 uses Test center and edge.
 export const TEST_LABEL_HIGH = "Test near and far edge";
-export const TEST_LABEL_CEILING_LD2450 = "Test wall line and edge";
 export const TEST_TITLE_HIGH =
   "Check where the radar sees you: at the near edge of its view and at the far edge";
 export const TEST_TITLE_CEILING_LD2450 =
-  "Check where the radar sees you: right under it, and at the edge of its strip";
+  "Check where the radar sees you: right under it, and at the edge of its band";
 export const TEST_CHECK_NEAR = "Near edge";
 export const TEST_CHECK_FAR = "Far edge";
-export const TEST_CHECK_WALL_LINE = "Wall line";
 export const TEST_NOBODY_HIGH = "Nobody is in view. Walk into the room to start.";
 export const TEST_NEAR = "You are at the near edge. Any closer and the radar loses you.";
-export const TEST_WALL_LINE = "You are right under the radar, on the wall line.";
 export const TEST_SIDE =
   "You are at the side edge of what the radar sees. Leaving from here counts as leaving.";
+export const TEST_BAND_END =
+  "You are at the end of the band the radar sees. Leaving from here counts as leaving.";
+
+/** At a ceiling band's long edge, `distance` out. */
+export function testBandEdge(distance: string): string {
+  return `You are at the edge of the band, about ${distance} to the side of the radar. Leaving from here counts as leaving.`;
+}
 
 /** At the far edge, `distance` out. */
 export function testFar(distance: string): string {

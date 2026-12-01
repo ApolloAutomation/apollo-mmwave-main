@@ -105,7 +105,7 @@ export interface ZoneConfig {
   tilt_deg?: number | null;
   /** A person's chest height in mm, null for the default. */
   target_height_mm?: number | null;
-  /** An LD2450 on a ceiling shows everyone on the other side. */
+  /** Saved by 2.5 and 2.6; no longer read. */
   flip_room_side?: boolean;
 }
 

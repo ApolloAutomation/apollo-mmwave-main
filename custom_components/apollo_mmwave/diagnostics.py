@@ -295,6 +295,7 @@ def _ld2450_mount(zone_entry: dict[str, Any] | None) -> dict[str, Any]:
         "target_height_saved": STORE_TARGET_HEIGHT_MM in stored,
         "flip_room_side": device_flag(zone_entry, STORE_FLIP_ROOM_SIDE),
         "flip_room_side_saved": STORE_FLIP_ROOM_SIDE in stored,
+        "mirrored": geom.mirrored,
         "dz_mm": geom.dz_mm,
         "footprint": (
             None

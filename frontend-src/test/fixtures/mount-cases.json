@@ -333,7 +333,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -348,7 +348,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -365,7 +365,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -385,7 +385,7 @@
     "tilt_deg": 45,
     "target_height_mm": 700,
     "dz_mm": 2000,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -404,7 +404,7 @@
     "tilt_deg": 30,
     "target_height_mm": 2000,
     "dz_mm": 500,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -424,7 +424,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -444,7 +444,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -464,7 +464,7 @@
     "tilt_deg": 0,
     "target_height_mm": 0,
     "dz_mm": 2200,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -483,7 +483,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -500,7 +500,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    }
   },
   {
@@ -521,7 +521,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 2000,
-    "flip": true
+    "mirrored": true
    }
   },
   {
@@ -540,7 +540,7 @@
     "tilt_deg": 90,
     "target_height_mm": 2000,
     "dz_mm": 500,
-    "flip": false
+    "mirrored": true
    }
   },
   {
@@ -558,7 +558,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    }
   },
   {
@@ -576,7 +576,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -595,7 +595,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -614,7 +614,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -634,7 +634,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -649,7 +649,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -666,7 +666,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -683,7 +683,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -700,7 +700,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -720,7 +720,7 @@
     "tilt_deg": 45,
     "target_height_mm": 800,
     "dz_mm": 1900,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -740,7 +740,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -760,7 +760,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -779,7 +779,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 2000,
-    "flip": true
+    "mirrored": true
    }
   },
   {
@@ -798,7 +798,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    }
   },
   {
@@ -816,7 +816,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -835,7 +835,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -850,7 +850,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   },
   {
@@ -868,7 +868,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    }
   }
  ],
@@ -882,14 +882,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": -400,
    "y": 1300.0,
    "expect": [
-    -400,
+    -400.0,
     500.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -900,14 +901,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": -400,
    "y": 1562.05,
    "expect": [
-    -400,
+    -400.0,
     1000.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -918,14 +920,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": -400,
    "y": 2332.381,
    "expect": [
-    -400,
+    -400.0,
     2000.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -936,14 +939,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": -400,
    "y": 3231.099,
    "expect": [
-    -400,
+    -400.0,
     3000.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -954,14 +958,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": -400,
    "y": 5141.984,
    "expect": [
-    -400,
+    -400.0,
     5000.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -972,65 +977,15 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 0,
    "y": 1700,
    "expect": [
     0.0,
     0.0
-   ]
-  },
-  {
-   "geometry": {
-    "tracker": "ld2450",
-    "mount": "ceiling",
-    "source": "saved",
-    "height_mm": 2700,
-    "tilt_deg": 90,
-    "target_height_mm": 1000,
-    "dz_mm": 1700,
-    "flip": false
-   },
-   "x": 800,
-   "y": 2000,
-   "expect": [
-    800.0,
-    1053.565
-   ]
-  },
-  {
-   "geometry": {
-    "tracker": "ld2450",
-    "mount": "ceiling",
-    "source": "saved",
-    "height_mm": 2700,
-    "tilt_deg": 90,
-    "target_height_mm": 1000,
-    "dz_mm": 1700,
-    "flip": false
-   },
-   "x": -1500,
-   "y": 2300,
-   "expect": [
-    -1500.0,
-    1549.193
-   ]
-  },
-  {
-   "geometry": {
-    "tracker": "ld2450",
-    "mount": "ceiling",
-    "source": "saved",
-    "height_mm": 2700,
-    "tilt_deg": 90,
-    "target_height_mm": 1000,
-    "dz_mm": 1700,
-    "flip": false
-   },
-   "x": 0,
-   "y": 1600,
-   "expect": [
+   ],
+   "twin": [
     0.0,
     0.0
    ]
@@ -1044,11 +999,15 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": 800,
    "y": 2000,
    "expect": [
+    800.0,
+    1053.565
+   ],
+   "twin": [
     800.0,
     -1053.565
    ]
@@ -1062,47 +1021,81 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
+   },
+   "x": -1500,
+   "y": 2300,
+   "expect": [
+    -1500.0,
+    1549.193
+   ],
+   "twin": [
+    -1500.0,
+    -1549.193
+   ]
+  },
+  {
+   "geometry": {
+    "tracker": "ld2450",
+    "mount": "ceiling",
+    "source": "saved",
+    "height_mm": 2700,
+    "tilt_deg": 90,
+    "target_height_mm": 1000,
+    "dz_mm": 1700,
+    "mirrored": true
+   },
+   "x": 0,
+   "y": 1600,
+   "expect": [
+    0.0,
+    0.0
+   ],
+   "twin": [
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "geometry": {
+    "tracker": "ld2450",
+    "mount": "ceiling",
+    "source": "saved",
+    "height_mm": 2700,
+    "tilt_deg": 90,
+    "target_height_mm": 1000,
+    "dz_mm": 1700,
+    "mirrored": true
+   },
+   "x": 800,
+   "y": 2000,
+   "expect": [
+    800.0,
+    1053.565
+   ],
+   "twin": [
+    800.0,
+    -1053.565
+   ]
+  },
+  {
+   "geometry": {
+    "tracker": "ld2450",
+    "mount": "ceiling",
+    "source": "saved",
+    "height_mm": 2700,
+    "tilt_deg": 90,
+    "target_height_mm": 1000,
+    "dz_mm": 1700,
+    "mirrored": true
    },
    "x": 0,
    "y": 1000,
    "expect": [
     0.0,
     0.0
-   ]
-  },
-  {
-   "geometry": {
-    "tracker": "ld2450",
-    "mount": "high",
-    "source": "saved",
-    "height_mm": 2200,
-    "tilt_deg": 30,
-    "target_height_mm": 1000,
-    "dz_mm": 1200,
-    "flip": false
-   },
-   "x": 300,
-   "y": 1100,
-   "expect": [
-    300.0,
-    0.0
-   ]
-  },
-  {
-   "geometry": {
-    "tracker": "ld2450",
-    "mount": "high",
-    "source": "saved",
-    "height_mm": 2200,
-    "tilt_deg": 30,
-    "target_height_mm": 1000,
-    "dz_mm": 1200,
-    "flip": false
-   },
-   "x": 0,
-   "y": 0,
-   "expect": [
+   ],
+   "twin": [
     0.0,
     0.0
    ]
@@ -1110,20 +1103,40 @@
   {
    "geometry": {
     "tracker": "ld2450",
-    "mount": "wall",
-    "source": "default",
-    "height_mm": null,
-    "tilt_deg": null,
-    "target_height_mm": null,
-    "dz_mm": null,
-    "flip": false
+    "mount": "high",
+    "source": "saved",
+    "height_mm": 2200,
+    "tilt_deg": 30,
+    "target_height_mm": 1000,
+    "dz_mm": 1200,
+    "mirrored": false
    },
-   "x": 800,
-   "y": 2000,
+   "x": 300,
+   "y": 1100,
    "expect": [
-    800.0,
-    2000.0
-   ]
+    300.0,
+    0.0
+   ],
+   "twin": null
+  },
+  {
+   "geometry": {
+    "tracker": "ld2450",
+    "mount": "high",
+    "source": "saved",
+    "height_mm": 2200,
+    "tilt_deg": 30,
+    "target_height_mm": 1000,
+    "dz_mm": 1200,
+    "mirrored": false
+   },
+   "x": 0,
+   "y": 0,
+   "expect": [
+    0.0,
+    0.0
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1134,14 +1147,34 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
+   },
+   "x": 800,
+   "y": 2000,
+   "expect": [
+    800.0,
+    2000.0
+   ],
+   "twin": null
+  },
+  {
+   "geometry": {
+    "tracker": "ld2450",
+    "mount": "wall",
+    "source": "default",
+    "height_mm": null,
+    "tilt_deg": null,
+    "target_height_mm": null,
+    "dz_mm": null,
+    "mirrored": false
    },
    "x": -1500,
    "y": 0,
    "expect": [
     -1500.0,
     0.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1152,14 +1185,15 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": 800,
    "y": 2000,
    "expect": [
     800.0,
     2000.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1170,14 +1204,15 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": -300,
    "y": 1200,
    "expect": [
     -300.0,
     1200.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1188,14 +1223,15 @@
     "tilt_deg": 30,
     "target_height_mm": 2000,
     "dz_mm": 500,
-    "flip": false
+    "mirrored": false
    },
    "x": 100,
    "y": 1300,
    "expect": [
     100.0,
     1200.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1206,14 +1242,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 300,
    "y": 1300.0,
    "expect": [
     300.0,
     500.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1224,14 +1261,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 300,
    "y": 1562.0,
    "expect": [
     300.0,
     999.922
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1242,14 +1280,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 300,
    "y": 2332.4,
    "expect": [
     300.0,
     2000.022
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1260,14 +1299,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 300,
    "y": 3231.1,
    "expect": [
     300.0,
     3000.001
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1278,14 +1318,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 300,
    "y": 5142.0,
    "expect": [
     300.0,
     5000.016
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1296,14 +1337,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 1562,
    "expect": [
     0.0,
     999.922
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1314,14 +1356,15 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 1000,
    "expect": [
     0.0,
     0.0
-   ]
+   ],
+   "twin": null
   },
   {
    "geometry": {
@@ -1332,14 +1375,15 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": 800,
    "y": 2000,
    "expect": [
     800.0,
     2000.0
-   ]
+   ],
+   "twin": null
   }
  ],
  "footprint": [
@@ -1352,7 +1396,7 @@
     "tilt_deg": 0,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "expect": {
     "y_near": 1713.8,
@@ -1387,7 +1431,7 @@
     "tilt_deg": 15,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "expect": {
     "y_near": 1006.9,
@@ -1422,7 +1466,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "expect": {
     "y_near": 559.6,
@@ -1457,7 +1501,7 @@
     "tilt_deg": 45,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "expect": {
     "y_near": 211.6,
@@ -1492,7 +1536,7 @@
     "tilt_deg": 60,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "expect": {
     "y_near": 0.0,
@@ -1527,7 +1571,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": false
    },
    "expect": {
     "y_near": 792.7,
@@ -1562,10 +1606,10 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1400,
-    "flip": false
+    "mirrored": true
    },
    "expect": {
-    "y_near": 0.0,
+    "y_near": -980.3,
     "y_far": 980.3,
     "widths": [
      [
@@ -1577,14 +1621,14 @@
       2738.9
      ]
     ],
-    "points": 50,
+    "points": 98,
     "first": [
-     2424.9,
-     0.0
+     2960.2,
+     -980.3
     ],
     "last": [
-     -2424.9,
-     0.0
+     -2960.2,
+     -980.3
     ]
    }
   },
@@ -1597,10 +1641,10 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "expect": {
-    "y_near": 0.0,
+    "y_near": -1190.4,
     "y_far": 1190.4,
     "widths": [
      [
@@ -1612,14 +1656,14 @@
       3325.8
      ]
     ],
-    "points": 50,
+    "points": 98,
     "first": [
-     2944.5,
-     0.0
+     3594.6,
+     -1190.4
     ],
     "last": [
-     -2944.5,
-     0.0
+     -3594.6,
+     -1190.4
     ]
    }
   },
@@ -1632,10 +1676,10 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 2000,
-    "flip": false
+    "mirrored": true
    },
    "expect": {
-    "y_near": 0.0,
+    "y_near": -1400.4,
     "y_far": 1400.4,
     "widths": [
      [
@@ -1647,14 +1691,14 @@
       3912.7
      ]
     ],
-    "points": 50,
+    "points": 98,
     "first": [
-     3464.1,
-     0.0
+     4228.9,
+     -1400.4
     ],
     "last": [
-     -3464.1,
-     0.0
+     -4228.9,
+     -1400.4
     ]
    }
   },
@@ -1667,10 +1711,10 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "expect": {
-    "y_near": 0.0,
+    "y_near": -1190.4,
     "y_far": 1190.4,
     "widths": [
      [
@@ -1682,14 +1726,14 @@
       3325.8
      ]
     ],
-    "points": 50,
+    "points": 98,
     "first": [
-     -2944.5,
-     -0.0
+     3594.6,
+     -1190.4
     ],
     "last": [
-     2944.5,
-     -0.0
+     -3594.6,
+     -1190.4
     ]
    }
   },
@@ -1702,7 +1746,7 @@
     "tilt_deg": 0,
     "target_height_mm": 0,
     "dz_mm": 4000,
-    "flip": false
+    "mirrored": false
    },
    "expect": {
     "y_near": 4472.1,
@@ -1723,7 +1767,7 @@
      4472.1
     ],
     "last": [
-     -0.0,
+     0.0,
      4472.1
     ]
    }
@@ -1737,7 +1781,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "expect": null
   },
@@ -1750,7 +1794,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "expect": null
   },
@@ -1763,7 +1807,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "expect": null
   },
@@ -1776,7 +1820,7 @@
     "tilt_deg": 0,
     "target_height_mm": 500,
     "dz_mm": 3500,
-    "flip": false
+    "mirrored": false
    },
    "expect": {
     "y_near": 4873.4,
@@ -1797,7 +1841,7 @@
      4873.4
     ],
     "last": [
-     -0.0,
+     0.0,
      4873.4
     ]
    }
@@ -1813,7 +1857,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 500,
@@ -1831,7 +1875,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 700,
@@ -1849,7 +1893,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 3000,
@@ -1867,7 +1911,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 5800,
@@ -1885,7 +1929,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 5950,
@@ -1903,7 +1947,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 2000,
    "y": 1000,
@@ -1921,7 +1965,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 3000,
    "y": 1000,
@@ -1939,7 +1983,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": -2500,
    "y": 2000,
@@ -1957,7 +2001,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": -100,
@@ -1975,7 +2019,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 0,
    "y": 100,
@@ -1993,7 +2037,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 0,
    "y": 1100,
@@ -2011,7 +2055,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 0,
    "y": 1300,
@@ -2029,7 +2073,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 2800,
    "y": 200,
@@ -2047,7 +2091,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 3000,
    "y": 200,
@@ -2065,7 +2109,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": -1000,
    "y": 600,
@@ -2083,7 +2127,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 0,
    "y": -200,
@@ -2101,7 +2145,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": 0,
    "y": -100,
@@ -2119,7 +2163,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": 0,
    "y": -1100,
@@ -2137,7 +2181,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": 0,
    "y": 300,
@@ -2155,7 +2199,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": -2000,
    "y": -500,
@@ -2173,7 +2217,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 3000,
@@ -2191,7 +2235,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 6100,
@@ -2209,7 +2253,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": 3000,
    "y": 1000,
@@ -2227,7 +2271,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 0,
@@ -2245,7 +2289,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": -3000,
@@ -2263,7 +2307,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": 3000,
    "y": 3000,
@@ -2281,7 +2325,7 @@
     "tilt_deg": null,
     "target_height_mm": null,
     "dz_mm": null,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": -500,
@@ -2299,7 +2343,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 0,
    "y": 0.0,
@@ -2317,7 +2361,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 1200,
    "y": 0.0,
@@ -2335,7 +2379,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": 0,
    "y": -0.0,
@@ -2353,7 +2397,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": -1200,
    "y": -0.0,
@@ -2371,7 +2415,7 @@
     "tilt_deg": 60,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 0.0,
@@ -2389,7 +2433,7 @@
     "tilt_deg": 60,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 50,
@@ -2407,7 +2451,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 0,
    "y": 400,
@@ -2425,7 +2469,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 2600,
    "y": 1000,
@@ -2443,7 +2487,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": 2800,
    "y": 1000,
@@ -2461,7 +2505,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "x": -2000,
    "y": 2000,
@@ -2479,7 +2523,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 2800,
    "y": 300,
@@ -2497,7 +2541,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 3100,
    "y": 300,
@@ -2515,7 +2559,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 0,
    "y": -300,
@@ -2533,7 +2577,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": 0,
    "y": -600,
@@ -2551,7 +2595,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": 0,
    "y": 600,
@@ -2569,7 +2613,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 0,
    "y": -100,
@@ -2587,7 +2631,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": false
+    "mirrored": true
    },
    "x": 500,
    "y": -262,
@@ -2605,7 +2649,7 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "x": 0,
    "y": 100,
@@ -2625,7 +2669,7 @@
     "tilt_deg": 30,
     "target_height_mm": 1000,
     "dz_mm": 1200,
-    "flip": false
+    "mirrored": false
    },
    "steps": 15,
    "expect": [
@@ -2694,7 +2738,7 @@
      5878.8
     ],
     [
-     -0.0,
+     0.0,
      5878.8
     ],
     [
@@ -2768,137 +2812,137 @@
     "tilt_deg": 90,
     "target_height_mm": 1000,
     "dz_mm": 1700,
-    "flip": true
+    "mirrored": true
    },
    "steps": 15,
    "expect": [
     [
-     -2944.5,
-     50.0
-    ],
-    [
-     -2947.7,
-     -79.4
-    ],
-    [
-     -2957.3,
-     -158.7
-    ],
-    [
-     -2973.2,
-     -238.1
-    ],
-    [
-     -2995.4,
-     -317.4
-    ],
-    [
-     -3023.6,
-     -396.8
-    ],
-    [
-     -3057.8,
-     -476.1
-    ],
-    [
-     -3097.7,
-     -555.5
-    ],
-    [
-     -3143.1,
-     -634.9
-    ],
-    [
-     -3193.8,
-     -714.2
-    ],
-    [
-     -3249.5,
-     -793.6
-    ],
-    [
-     -3310.0,
-     -872.9
-    ],
-    [
-     -3375.0,
-     -952.3
-    ],
-    [
-     -3444.2,
-     -1031.6
-    ],
-    [
-     -3517.5,
-     -1111.0
-    ],
-    [
-     -3594.6,
-     -1190.4
-    ],
-    [
      3594.6,
      -1190.4
-    ],
-    [
-     3517.5,
-     -1111.0
     ],
     [
      3444.2,
      -1031.6
     ],
     [
-     3375.0,
-     -952.3
-    ],
-    [
      3310.0,
      -872.9
-    ],
-    [
-     3249.5,
-     -793.6
     ],
     [
      3193.8,
      -714.2
     ],
     [
-     3143.1,
-     -634.9
-    ],
-    [
      3097.7,
      -555.5
-    ],
-    [
-     3057.8,
-     -476.1
     ],
     [
      3023.6,
      -396.8
     ],
     [
-     2995.4,
-     -317.4
-    ],
-    [
      2973.2,
      -238.1
-    ],
-    [
-     2957.3,
-     -158.7
     ],
     [
      2947.7,
      -79.4
     ],
     [
-     2944.5,
-     50.0
+     2947.7,
+     79.4
+    ],
+    [
+     2973.2,
+     238.1
+    ],
+    [
+     3023.6,
+     396.8
+    ],
+    [
+     3097.7,
+     555.5
+    ],
+    [
+     3193.8,
+     714.2
+    ],
+    [
+     3310.0,
+     872.9
+    ],
+    [
+     3444.2,
+     1031.6
+    ],
+    [
+     3594.6,
+     1190.4
+    ],
+    [
+     -3594.6,
+     1190.4
+    ],
+    [
+     -3444.2,
+     1031.6
+    ],
+    [
+     -3310.0,
+     872.9
+    ],
+    [
+     -3193.8,
+     714.2
+    ],
+    [
+     -3097.7,
+     555.5
+    ],
+    [
+     -3023.6,
+     396.8
+    ],
+    [
+     -2973.2,
+     238.1
+    ],
+    [
+     -2947.7,
+     79.4
+    ],
+    [
+     -2947.7,
+     -79.4
+    ],
+    [
+     -2973.2,
+     -238.1
+    ],
+    [
+     -3023.6,
+     -396.8
+    ],
+    [
+     -3097.7,
+     -555.5
+    ],
+    [
+     -3193.8,
+     -714.2
+    ],
+    [
+     -3310.0,
+     -872.9
+    ],
+    [
+     -3444.2,
+     -1031.6
+    ],
+    [
+     -3594.6,
+     -1190.4
     ]
    ]
   }

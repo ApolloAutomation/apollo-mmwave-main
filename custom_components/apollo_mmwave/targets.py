@@ -44,7 +44,7 @@ from .const import (
     ZONE_TYPE_IGNORE,
 )
 from .hold import Reading, half_vanished
-from .mounts import LD2450, LD2460, floor_point, mount_geometry
+from .mounts import LD2450, LD2460, floor_point, mount_geometry, twin_point
 from .store import zone_type_of
 
 if TYPE_CHECKING:
@@ -345,6 +345,25 @@ def build_point_rotator(
     return rotate
 
 
+def build_point_mirror(
+    rotation_raw: Any,
+) -> Callable[[float, float], tuple[float, float]]:
+    """
+    Return a function that maps a map point to its twin on a ceiling LD2450.
+
+    The twin of a floor point (x, Y) is (x, -Y), so in the map frame it is
+    the point's reflection across the radar's baseline, the floor's x axis
+    turned by rotation_deg.
+    """
+    axis_x, axis_y = build_point_rotator(rotation_raw)(1.0, 0.0)
+
+    def mirror(x_val: float, y_val: float) -> tuple[float, float]:
+        along = 2 * (x_val * axis_x + y_val * axis_y)
+        return along * axis_x - x_val, along * axis_y - y_val
+
+    return mirror
+
+
 def _point_in_rect(x_val: float, y_val: float, rect: ShapeData) -> bool:
     if not isinstance(rect, dict):
         return False
@@ -544,7 +563,10 @@ def masked_readings(
 
     Each is unit converted, placed on the floor for a High or Ceiling
     LD2450 (``mounts.floor_point``), and rotated into the map frame, where
-    zones are drawn. A target inside any ignore zone of the radar is left out, so no
+    zones are drawn. A ceiling LD2450 cannot tell which side of itself a
+    target is on, so each of its readings also carries its ``twin``, the
+    other place the target may be. A target inside any ignore zone of the
+    radar, at either place, is left out, so no
     detect zone and no recorder sees it. With pairing, a pairer and the time
     in ms, each slot's reading is its whole one then, paired before it is
     masked, so the point between a target's X and Y writes cannot vanish
@@ -565,6 +587,16 @@ def masked_readings(
             return rotate(*raw), None
         floor = floor_point(geom, *raw)
         return rotate(*floor), floor
+
+    def twin_of(floor: tuple[float, float] | None) -> tuple[float, float] | None:
+        # Map frame; None unless the mount is mirrored.
+        other = twin_point(geom, *floor) if floor is not None else None
+        return rotate(*other) if other is not None else None
+
+    def masked(reading: Reading) -> bool:
+        return any(
+            inside(*point, data) for point in reading.places for inside, data in ignore
+        )
 
     ignore = [
         (tester, zone_def.get(ATTR_DATA))
@@ -589,34 +621,33 @@ def masked_readings(
                 raw = whole
             if (changed_at := pairer.written_at(slot)) is not None:
                 written_at = changed_at / 1000
-        (map_x, map_y), floor = place(raw)
-        if any(inside(map_x, map_y, data) for inside, data in ignore):
-            continue
-        readings.append(
-            Reading(
-                slot,
-                raw,
-                (map_x, map_y),
-                written=written,
-                written_at=written_at,
-                floor=floor,
-                written_floor=written_floor,
-            )
+        on_map, floor = place(raw)
+        reading = Reading(
+            slot,
+            raw,
+            on_map,
+            written=written,
+            written_at=written_at,
+            floor=floor,
+            written_floor=written_floor,
+            twin=twin_of(floor),
         )
+        if not masked(reading):
+            readings.append(reading)
     if pairer is not None:
         pairer.lost = []
         for slot, raw, changed_at in pairer.keep(seen):
-            (map_x, map_y), floor = place(raw)
-            if not any(inside(map_x, map_y, data) for inside, data in ignore):
-                pairer.lost.append(
-                    Reading(
-                        slot,
-                        raw,
-                        (map_x, map_y),
-                        written_at=changed_at / 1000,
-                        floor=floor,
-                    )
-                )
+            on_map, floor = place(raw)
+            reading = Reading(
+                slot,
+                raw,
+                on_map,
+                written_at=changed_at / 1000,
+                floor=floor,
+                twin=twin_of(floor),
+            )
+            if not masked(reading):
+                pairer.lost.append(reading)
     return readings
 
 

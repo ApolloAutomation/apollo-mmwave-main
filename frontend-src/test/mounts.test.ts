@@ -17,6 +17,7 @@ import {
   mountGeometry,
   mountRule,
   overriddenMount,
+  twinPoint,
 } from "../src/mounts";
 import * as mounts from "../src/mounts";
 import { pointInPolygon, rotateToMap } from "../src/zone-map/geometry";
@@ -61,6 +62,29 @@ describe("the floor point", () => {
     const p = floorPoint(geom(c), c.x, c.y);
     expect(Math.abs(p.x - c.expect[0])).toBeLessThanOrEqual(0.1);
     expect(Math.abs(p.y - c.expect[1])).toBeLessThanOrEqual(0.1);
+    const twin = twinPoint(geom(c), p.x, p.y);
+    if (c.twin === null) {
+      expect(twin).toBeNull();
+    } else {
+      expect(Math.abs(twin!.x - c.twin[0])).toBeLessThanOrEqual(0.1);
+      expect(Math.abs(twin!.y - c.twin[1])).toBeLessThanOrEqual(0.1);
+    }
+  });
+
+  it("reads a stored flip and changes nothing for it", () => {
+    const plain = mountGeometry("ld2450", null, { mount: "ceiling" });
+    const flipped = mountGeometry("ld2450", null, { mount: "ceiling", flip_room_side: true });
+    expect(flipped).toEqual(plain);
+    expect(plain.mirrored).toBe(true);
+    expect(floorPoint(flipped, 800, 2000).y).toBeGreaterThan(0);
+    expect(footprintOutline(flipped)).toEqual(footprintOutline(plain));
+  });
+
+  it("mirrors only an LD2450 on a ceiling", () => {
+    expect(mountGeometry("ld2450", null, { mount: "high" }).mirrored).toBe(false);
+    expect(mountGeometry("ld2450", null, {}).mirrored).toBe(false);
+    expect(mountGeometry("ld2460", "top", { mount: "ceiling" }).mirrored).toBe(false);
+    expect(twinPoint(mountGeometry("ld2450", null, { mount: "high" }), 100, 200)).toBeNull();
   });
 
   it("never moves a point sideways", () => {
@@ -90,19 +114,31 @@ describe("the footprint", () => {
     }
   });
 
-  it("goes counter-clockwise, and mirrored when flipped", () => {
+  it("goes counter-clockwise, and a ceiling's reaches both sides of the radar", () => {
     const shoelace = (points: { x: number; y: number }[]) =>
       points.reduce((sum, p, i) => {
         const q = points[(i + 1) % points.length];
         return sum + p.x * q.y - q.x * p.y;
       }, 0);
-    const room = mountGeometry("ld2450", null, { mount: "ceiling" });
-    const flipped = mountGeometry("ld2450", null, { mount: "ceiling", flip_room_side: true });
-    expect(shoelace(footprintOutline(room))).toBeGreaterThan(0);
-    expect(shoelace(footprintOutline(flipped))).toBeGreaterThan(0);
-    expect(footprintOutline(flipped).every((p) => p.y <= 0)).toBe(true);
-    expect(footprintOutline(room)).toHaveLength(2 * (FOOTPRINT_STEPS + 1));
-    expect(footprintOutline(room, COVERAGE_ZONE_STEPS)).toHaveLength(32);
+    const high = mountGeometry("ld2450", null, { mount: "high" });
+    const ceiling = mountGeometry("ld2450", null, { mount: "ceiling" });
+    expect(shoelace(footprintOutline(high))).toBeGreaterThan(0);
+    expect(shoelace(footprintOutline(ceiling))).toBeGreaterThan(0);
+    expect(footprintOutline(high)).toHaveLength(2 * (FOOTPRINT_STEPS + 1));
+    // The same rows a side, one on the line.
+    const band = footprintOutline(ceiling);
+    expect(band).toHaveLength(2 * (2 * FOOTPRINT_STEPS + 1));
+    const far = footprint(ceiling)!.y_far;
+    expect(Math.min(...band.map((p) => p.y))).toBeCloseTo(-far, 6);
+    expect(Math.max(...band.map((p) => p.y))).toBeCloseTo(far, 6);
+    const right = band.slice(0, band.length / 2);
+    right.forEach((p, i) => {
+      const other = right[right.length - 1 - i];
+      expect(p.x).toBeCloseTo(other.x, 6);
+      expect(p.y).toBeCloseTo(-other.y, 6);
+    });
+    expect(footprintOutline(ceiling, COVERAGE_ZONE_STEPS)).toHaveLength(32);
+    expect(coverageZoneOutline(ceiling)).toEqual(footprintOutline(ceiling, COVERAGE_ZONE_STEPS));
   });
 
   it.each(cases.coverage_zone.map((c) => [label(c), c] as const))("coverage zone %s", (_name, c) => {
@@ -124,12 +160,13 @@ describe("the distance to the edge of the view", () => {
     expect(distance > 0).toBe(c.expect.inside);
   });
 
-  it("never counts the wall line as an edge", () => {
+  it("never counts the line under a ceiling radar as an edge", () => {
     for (const flip of [false, true]) {
       const g = mountGeometry("ld2450", null, { mount: "ceiling", flip_room_side: flip });
       const print = footprint(g)!;
       expect(coverageEdgeDistanceMm(0, flip ? -0 : 0, print)).toBeCloseTo(print.y_far, 6);
-      expect(insidePolygon(print.outline, 0, flip ? -1 : 1)).toBe(true);
+      expect(insidePolygon(print.outline, 0, 1)).toBe(true);
+      expect(insidePolygon(print.outline, 0, -1)).toBe(true);
     }
   });
 
@@ -151,7 +188,7 @@ describe("the distance to the edge of the view", () => {
   });
 });
 
-describe("the coverage zone and the wall line", () => {
+describe("the coverage zone and the line under a ceiling radar", () => {
   const spots = [
     [0, 1600],
     [1000, 1700],
@@ -173,11 +210,10 @@ describe("the coverage zone and the wall line", () => {
     }
   );
 
-  it("folds a point past the line back onto the room side", () => {
-    const room = coverageFor(mountGeometry("ld2450", null, { mount: "ceiling" }));
-    const flipped = coverageFor(mountGeometry("ld2450", null, { mount: "ceiling", flip_room_side: true }));
-    expect(coverageEdgeDistanceMm(0, -100, room)).toBeCloseTo(coverageEdgeDistanceMm(0, 100, room), 6);
-    expect(coverageEdgeDistanceMm(0, 100, flipped)).toBeCloseTo(coverageEdgeDistanceMm(0, -100, flipped), 6);
-    expect(coverageEdgeDistanceMm(0, -100, room)).toBeGreaterThan(1000);
+  it("measures the same edge distance on both sides of the radar", () => {
+    const band = coverageFor(mountGeometry("ld2450", null, { mount: "ceiling" }));
+    expect(coverageEdgeDistanceMm(0, -100, band)).toBeCloseTo(coverageEdgeDistanceMm(0, 100, band), 6);
+    expect(coverageEdgeDistanceMm(900, -700, band)).toBeCloseTo(coverageEdgeDistanceMm(900, 700, band), 6);
+    expect(coverageEdgeDistanceMm(0, -100, band)).toBeGreaterThan(1000);
   });
 });

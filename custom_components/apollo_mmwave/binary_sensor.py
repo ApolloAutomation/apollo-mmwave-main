@@ -59,6 +59,7 @@ from .ld2450 import effective_target_pairs
 from .store import zone_hold_s, zone_type_of
 from .targets import (
     ReadingPairer,
+    build_point_mirror,
     masked_readings,
     pair_ids,
     radar_offline,
@@ -86,6 +87,11 @@ if TYPE_CHECKING:
     from .targets import ShapeTester
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _inside(tester: ShapeTester, reading: Reading, data: Any) -> bool:
+    # Either place of a ceiling LD2450's target counts.
+    return any(tester(*place, data) for place in reading.places)
 
 
 async def async_setup_entry(
@@ -353,7 +359,9 @@ class ZonePresenceBinarySensor(ZoneEntityMixin, BinarySensorEntity):
             # Presence as before holds existed: on while a whole reading is
             # inside, with no half-vanish filter.
             self._drop_hold()
-            self._attr_is_on = any(tester(*reading.map, data) for reading in readings)
+            self._attr_is_on = any(
+                _inside(tester, reading, data) for reading in readings
+            )
             self._attr_extra_state_attributes = {}
             return
         if self._pairer.lost:
@@ -385,21 +393,28 @@ class ZonePresenceBinarySensor(ZoneEntityMixin, BinarySensorEntity):
         inside: list[Reading] = []
         outside: list[Reading] = []
         for reading in self._hold.usable(readings, now):
-            (inside if tester(*reading.map, data) else outside).append(reading)
-        view = SIDE_COVERAGE
+            (inside if _inside(tester, reading, data) else outside).append(reading)
+        view, mirror = SIDE_COVERAGE, None
         if not inside and self._hold.occupants:
             from . import get_store  # noqa: PLC0415 - avoid a module import cycle
 
             # Read afresh at each emptying, so changes need no reload.
-            view = effective_mount(
-                self.hass,
-                self._device_id,
-                self._tracked_pairs(),
-                get_store(self.hass).devices.get(self._device_id),
-            ).coverage
+            entry = get_store(self.hass).devices.get(self._device_id)
+            mount = effective_mount(
+                self.hass, self._device_id, self._tracked_pairs(), entry
+            )
+            view = mount.coverage
+            if mount.mirrored:
+                mirror = build_point_mirror((entry or {}).get(ATTR_ROTATION_DEG))
         return (
             self._hold.step(
-                now, inside, outside, zone_def.get(ATTR_SHAPE), data, coverage=view
+                now,
+                inside,
+                outside,
+                zone_def.get(ATTR_SHAPE),
+                data,
+                coverage=view,
+                mirror=mirror,
             ),
             inside,
         )
@@ -511,4 +526,4 @@ class ZonePresenceBinarySensor(ZoneEntityMixin, BinarySensorEntity):
         if tester is None or zone_type_of(zone_def) == ZONE_TYPE_IGNORE:
             return False
         data = zone_def.get(ATTR_DATA)
-        return any(tester(*reading.map, data) for reading in self._readings())
+        return any(_inside(tester, reading, data) for reading in self._readings())
