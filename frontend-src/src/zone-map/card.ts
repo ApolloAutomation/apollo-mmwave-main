@@ -25,7 +25,7 @@ import {
   RESTORE_SHAPE_MAX_ZONES,
   restoreShapes,
 } from './api';
-import { CELL_MM, CellGrid, bucketCells, wallLineCells } from './cells';
+import { CELL_MM, CellGrid, bucketCells, floorCells } from './cells';
 import {
   ADD_ZONE_FIRST_TOAST,
   ADD_ZONE_LABEL,
@@ -111,6 +111,7 @@ import {
   TEST_WALK_TITLE,
   WALK_HINT_NOBODY_CEILING,
   WALK_HINT_START_CEILING,
+  WALK_HINT_START_MIRRORED,
   ZONES_EMPTY_ROTATION_CEILING,
   ceilingCoverageLine,
   ceilingHighNote,
@@ -225,14 +226,12 @@ import {
   zonesFullNote,
   zoomReadout,
   ACCURACY_NOTE,
+  CEILING_BAND_NOTE,
   CEILING_SIDE_EXPLAIN,
-  CEILING_STRIP_NOTE,
   COVERAGE_SHAPE_LABEL,
   COVERAGE_ZONE_HINT,
   COVERAGE_ZONE_LABEL,
   FIRMWARE_ZONES_NOTE,
-  FLIP_ROOM_SIDE_LABEL,
-  FLIP_ROOM_SIDE_ZONES,
   HIGH_NEAR_NOTE,
   HISTORY_MOUNT_NOTE,
   MOUNT_CEILING_TITLE_LD2450,
@@ -245,25 +244,25 @@ import {
   MOUNT_WALL_TITLE,
   PERSON_HEIGHT_HINT,
   PERSON_HEIGHT_LABEL,
+  TEST_BAND_END,
   TEST_CHECK_FAR,
   TEST_CHECK_NEAR,
-  TEST_CHECK_WALL_LINE,
-  TEST_LABEL_CEILING_LD2450,
   TEST_LABEL_HIGH,
   TEST_NEAR,
   TEST_NOBODY_HIGH,
   TEST_SIDE,
   TEST_TITLE_CEILING_LD2450,
   TEST_TITLE_HIGH,
-  TEST_WALL_LINE,
   TILT_HINT,
   TILT_LABEL,
   TILT_LOCKED_HINT,
   TILT_LOCKED_TOAST,
-  ceilingStripLine,
+  ceilingBandLine,
+  ceilingBandRangeLabel,
   footprintRangeLabel,
   highCoverageLine,
   mountRangeNote,
+  testBandEdge,
   testFar,
   testLostAtEdge,
   testLostInside,
@@ -299,6 +298,7 @@ import {
   footprintOutline,
   mountGeometry,
   overriddenMount,
+  twinPoint,
   wholeSetting,
 } from '../mounts';
 import { formatDistance, formatHold, formatSize, zoneSize } from './format';
@@ -314,7 +314,7 @@ import {
   iconSvg,
   insideDialog,
 } from './full-window';
-import { TEST_CENTER_MM, TEST_EDGE_BAND_MM, TEST_LOST_SHOW_MS } from './ceiling';
+import { TEST_CENTER_MM, TEST_EDGE_BAND_MM, TEST_LOST_SHOW_MS, mirroredDots } from './ceiling';
 import { pointInZone, rotateToMap } from './geometry';
 import { decodeMovement, heatCells, positionAt, sparkBuckets, trailAt } from './history';
 import { layOutZoneLabels, placementBox } from './labels';
@@ -493,18 +493,15 @@ const FIT_MARGIN_FRACTION = 0.05;
 // would be shorter still, but the drawing buttons open upward from the bottom
 // edge, up to six buttons tall in polygon mode, and need the height on a phone.
 const FIT_MIN_ASPECT = 0.75;
-// An LD2450 on a ceiling sees a strip along its wall, about 5.9 m by 1.2 m,
-// which a near-square map left mostly empty. Its map can be as short as
-// this share of its width, but never shorter on screen than
-// SHORT_MAP_MIN_PX, the height the corner buttons need: Expand at the top
-// right over the zoom row, and the shapes menu in columns at the left. It
-// also keeps SHORT_MAP_BUTTONS_PX under the strip for the bottom buttons
-// (the unit, undo and lock row and the zoom row over it), so they do not
-// cover the strip's far edge.
+// An LD2450 on a ceiling sees a band through the spot under it, about
+// 7 m long and 2.4 m across, which a square map left mostly empty. Its map
+// has the radar at its center and hugs the band, as short as this share of
+// its width, but keeps SHORT_MAP_BUTTONS_PX clear above and below the band
+// for the corner buttons (Expand at the top, the unit, undo and lock row
+// and the zoom row over it at the bottom), so they cover no part of it.
 const CEILING_FIT_MIN_ASPECT = 0.3;
 // Taller would hit the phone height cap.
 const CEILING_FIT_MAX_ASPECT = 1.5;
-const SHORT_MAP_MIN_PX = 128;
 const SHORT_MAP_BUTTONS_PX = 76;
 // A fitted edge within this many mm of a grid step stays on that step. The
 // card saves zones in whole mm, rounded from a point clamped to the map, and a
@@ -649,6 +646,8 @@ const CEILING_HIGH_MM = 3000;
 // The ceiling unit drawn at the center, in CSS px.
 const PUCK_RADIUS_CSS_PX = 7;
 const PUCK_TICK_CSS_PX = 10;
+// A ceiling LD2450's mirror dot: its core's fill alpha.
+const TWIN_DOT_ALPHA = 0.22;
 // Why a refused call failed, when Home Assistant gave no message.
 const REJECTED_REASON = 'Home Assistant rejected it.';
 
@@ -1094,7 +1093,6 @@ export class ZoneMapCard extends HTMLElement {
     this._storedMountHeightMm = null;
     this._storedTiltDeg = null;
     this._storedTargetHeightMm = null;
-    this._storedFlip = false;
     this._previewTiltDeg = null;
     // Each number field's save and range note.
     this._fieldSaves = {};
@@ -1379,7 +1377,6 @@ export class ZoneMapCard extends HTMLElement {
     this._storedMountHeightMm = null;
     this._storedTiltDeg = null;
     this._storedTargetHeightMm = null;
-    this._storedFlip = false;
     this._previewTiltDeg = null;
     this._fieldSaves = {};
     this._fieldNotes = {};
@@ -1769,6 +1766,35 @@ export class ZoneMapCard extends HTMLElement {
   _toMap(x, y) {
     const floor = floorPoint(this._mountInfo().geom, x, y);
     return rotateToMap(floor.x, floor.y, this.coneAngleDeg || 0);
+  }
+
+  /** Every map point a raw point may be at. */
+  _places(x, y) {
+    const geom = this._mountInfo().geom;
+    const floor = floorPoint(geom, x, y);
+    const turn = this.coneAngleDeg || 0;
+    const twin = twinPoint(geom, floor.x, floor.y);
+    const here = rotateToMap(floor.x, floor.y, turn);
+    return twin ? [here, rotateToMap(twin.x, twin.y, turn)] : [here];
+  }
+
+  /** A raw point's dots: one, or a mirrored pair. */
+  _dots(x, y) {
+    const geom = this._mountInfo().geom;
+    const floor = floorPoint(geom, x, y);
+    const turn = this.coneAngleDeg || 0;
+    if (!geom.mirrored) return [{ ...rotateToMap(floor.x, floor.y, turn), twin: false }];
+    // Centers closer than a dot's radius are one dot.
+    const merge = this.pxPerY > 0 ? this._dotRadius() / 2 / this.pxPerY : 0;
+    return mirroredDots(floor, merge).map((dot) => ({
+      ...rotateToMap(dot.x, dot.y, turn),
+      twin: dot.twin,
+    }));
+  }
+
+  /** Whether an ignore zone holds either place. */
+  _targetIgnored(x, y) {
+    return this._places(x, y).some((p) => this._isIgnored(p.x, p.y));
   }
 
   /** Whether a map-frame point is inside one of this radar's ignore zones,
@@ -2594,14 +2620,9 @@ export class ZoneMapCard extends HTMLElement {
                 <div class="map-option-hint mount-conflict" id="personHeightNote" hidden></div>
               </div>
               <div class="mount-explain" id="ceilingSideExplain">${CEILING_SIDE_EXPLAIN}</div>
-              <label class="map-option" id="flipSideOption">
-                <input type="checkbox" id="flipSideToggle" />
-                <span>${FLIP_ROOM_SIDE_LABEL}</span>
-              </label>
-              <div class="map-option-hint" id="flipSideHint">${FLIP_ROOM_SIDE_ZONES}</div>
               <div class="map-option-hint" id="footprintLine" role="status"></div>
               <div class="map-option-hint" id="highNearNote" hidden>${HIGH_NEAR_NOTE}</div>
-              <div class="map-option-hint" id="ceilingStripNote" hidden>${CEILING_STRIP_NOTE}</div>
+              <div class="map-option-hint" id="ceilingBandNote" hidden>${CEILING_BAND_NOTE}</div>
               <div class="map-option-hint" id="accuracyNote">${ACCURACY_NOTE}</div>
               <div class="map-option-hint" id="firmwareZonesNote">${FIRMWARE_ZONES_NOTE}</div>
             </div>
@@ -3081,7 +3102,9 @@ export class ZoneMapCard extends HTMLElement {
    * A dot is a filled core with a soft halo, so it reads over a lit zone; a
    * target presence ignores (`hollow`) is a grey ring with a grey number
    * instead, the number outlined in the canvas color: the ring has no fill,
-   * and the target's own grey trail runs under it. The radius is
+   * and the target's own grey trail runs under it. A ceiling LD2450's
+   * mirror dot (`twin`) is the same size with a dashed rim and a pale core,
+   * so the pair reads as one person at one of two places. The radius is
    * _dotRadius().
    */
   drawCurrentPosition(
@@ -3089,7 +3112,7 @@ export class ZoneMapCard extends HTMLElement {
     y,
     color = COLOR.canvas.defaultTarget,
     label = null,
-    { hollow = false, numberColor = '#000000' } = {},
+    { hollow = false, numberColor = '#000000', twin = false } = {},
   ) {
     if (!this.ctx || !this.canvas) return;
     const ctx = this.ctx;
@@ -3101,13 +3124,31 @@ export class ZoneMapCard extends HTMLElement {
     const r = this._dotRadius();
     let textColor = numberColor;
     ctx.save();
+    // A twin's rim is dashed, ignored or not.
+    const dash = twin ? [r * 0.5, r * 0.4] : [];
     if (hollow) {
       textColor = this.darkMode ? COLOR.canvas.ignoredTargetDark : COLOR.canvas.ignoredTargetLight;
       ctx.strokeStyle = textColor;
       ctx.lineWidth = 3;
+      ctx.setLineDash(dash);
       ctx.beginPath();
       ctx.arc(pixelX, pixelY, r, 0, 2 * Math.PI);
       ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (twin) {
+      // A number that reads in either theme.
+      textColor = this.darkMode ? COLOR.canvas.axisDark : COLOR.canvas.axisLight;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = TWIN_DOT_ALPHA;
+      ctx.beginPath();
+      ctx.arc(pixelX, pixelY, r, 0, 2 * Math.PI);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.setLineDash(dash);
+      ctx.stroke();
+      ctx.setLineDash([]);
     } else {
       ctx.fillStyle = color;
       ctx.globalAlpha = 0.25;
@@ -3126,7 +3167,7 @@ export class ZoneMapCard extends HTMLElement {
       ctx.font = `bold ${Math.round(r * 1.1)}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      if (hollow) {
+      if (hollow || twin) {
         // A fan's sweep keeps the trail inside the ring, where it scribbled
         // through a number in the same grey.
         ctx.strokeStyle = this.darkMode
@@ -3413,8 +3454,6 @@ export class ZoneMapCard extends HTMLElement {
       tilt.addEventListener('change', () => this._chooseTilt(tilt.value));
       this._watchLockedConeTries(tilt.parentElement, () => TILT_LOCKED_TOAST);
     }
-    const flip = root.getElementById('flipSideToggle');
-    if (flip) flip.addEventListener('change', () => this._chooseFlip(flip.checked));
   }
 
   /** Map settings for the mount in effect, each field and note. */
@@ -3499,11 +3538,9 @@ export class ZoneMapCard extends HTMLElement {
     };
     show('mountHeightField', high);
     show('tiltField', high);
-    show('flipSideOption', !high);
-    show('flipSideHint', !high);
     show('ceilingSideExplain', !high);
     show('highNearNote', high && print.y_near > 0);
-    show('ceilingStripNote', !high);
+    show('ceilingBandNote', !high);
     Object.entries(MOUNT_FIELDS).forEach(([key, field]) => {
       const input = root.getElementById(field.input);
       if (input) {
@@ -3540,22 +3577,22 @@ export class ZoneMapCard extends HTMLElement {
     if (tiltValue) tiltValue.textContent = `${tiltDeg}°`;
     show('tiltLockHint', this.isLocked);
     root.getElementById('tiltField')?.classList.toggle('locked', this.isLocked);
-    const flip = root.getElementById('flipSideToggle');
-    if (flip) {
-      flip.checked = this._storedFlip;
-      flip.disabled = !admin;
-    }
     const line = root.getElementById('footprintLine');
     if (line) line.textContent = this._footprintText(print, info, family);
   }
 
-  /** The coverage line: a band out from the wall, or a strip. */
+  /** The coverage line: High's reach, or Ceiling's band. */
   _footprintText(print, info, family) {
     if (info.mount === 'high') {
       return highCoverageLine(formatDistance(print.y_near, family), formatDistance(print.y_far, family));
     }
+    return ceilingBandLine(...this._bandParts(print, info, family));
+  }
+
+  /** A ceiling band's length and reach a side. */
+  _bandParts(print, info, family) {
     const half = footprintHalfWidth(info.geom, 0);
-    return ceilingStripLine(formatDistance(2 * half, family), formatDistance(print.y_far, family));
+    return [formatDistance(2 * half, family), formatDistance(print.y_far, family)];
   }
 
   /** Saving, Saved or Not saved, for a field's save state. */
@@ -3672,15 +3709,6 @@ export class ZoneMapCard extends HTMLElement {
     return Math.min(TILT_MAX_DEG, Math.max(TILT_MIN_DEG, value));
   }
 
-  /** Flip room side: saved as on, or off to forget. */
-  async _chooseFlip(on) {
-    if (!this._isAdmin() || this._mountInfo().mount !== 'ceiling' || !this._footprint()) {
-      this._renderMountDetails();
-      return;
-    }
-    await this._saveMountSetting('flip_room_side', '_storedFlip', on === true, on === true);
-  }
-
   /** Save one mount setting at once, reverting if refused. */
   async _saveMountSetting(key, storedField, stored, value) {
     if (this[storedField] === stored) {
@@ -3760,7 +3788,7 @@ export class ZoneMapCard extends HTMLElement {
     const capped = info.radiusMm >= LD2460_TOP_RANGE_MM - 0.05;
     const line = root.getElementById('ceilingCoverageLine');
     if (line) {
-      // An LD2450's strip has its own line.
+      // An LD2450's band has its own line.
       line.hidden = !info.topDown;
       line.textContent = ceilingCoverageLine(
         formatDistance(info.radiusMm, family),
@@ -3849,12 +3877,12 @@ export class ZoneMapCard extends HTMLElement {
     if (chip) chip.addEventListener('click', () => this._setTest(!this._test));
   }
 
-  /** Which test this mount offers: circle, high, strip or none. */
+  /** Which test this mount offers: circle, high, band or none. */
   _testMode() {
     const info = this._mountInfo();
     if (info.topDown) return 'circle';
     if (!info.footprint) return null;
-    return info.mount === 'high' ? 'high' : 'strip';
+    return info.mount === 'high' ? 'high' : 'band';
   }
 
   /** Turn Test center and edge on or off. Off forgets the ticks. */
@@ -3881,8 +3909,8 @@ export class ZoneMapCard extends HTMLElement {
     const [label, title] =
       mode === 'high'
         ? [TEST_LABEL_HIGH, TEST_TITLE_HIGH]
-        : mode === 'strip'
-          ? [TEST_LABEL_CEILING_LD2450, TEST_TITLE_CEILING_LD2450]
+        : mode === 'band'
+          ? [TEST_LABEL, TEST_TITLE_CEILING_LD2450]
           : [TEST_LABEL, TEST_TITLE];
     if (chip.textContent !== label) chip.textContent = label;
     chip.title = walking ? TEST_WALK_TITLE : title;
@@ -3935,9 +3963,9 @@ export class ZoneMapCard extends HTMLElement {
     } else {
       const [{ x, y }] = targets;
       ({ kind, text } = mode === 'circle' ? this._testCircle(x, y, fmt) : this._testFootprint(mode, x, y, fmt));
-      if (kind === 'center' || kind === 'near' || kind === 'wall') test.center = true;
+      if (kind === 'center' || kind === 'near') test.center = true;
       // High's second pill is the far edge alone.
-      if (kind === 'far' || (mode !== 'high' && (kind === 'edge' || kind === 'side'))) test.edge = true;
+      if (kind === 'far' || (mode !== 'high' && (kind === 'edge' || kind === 'end'))) test.edge = true;
     }
     test.kind = kind;
     test.text = text;
@@ -3967,10 +3995,14 @@ export class ZoneMapCard extends HTMLElement {
     const toEdge = Math.max(0, Math.min(toFar, toSide, mode === 'high' ? toNear : Infinity));
     const atEdge = toFar <= band || toSide <= band || (mode === 'high' && toNear <= band);
     this._test.last = { d: out, at: this._now(), atEdge };
-    if (mode === 'strip' && Math.hypot(floor.x, floor.y) <= TEST_CENTER_MM) {
-      return { kind: 'wall', text: TEST_WALL_LINE };
+    if (mode === 'band') {
+      const d = Math.hypot(floor.x, floor.y);
+      if (d <= TEST_CENTER_MM) return { kind: 'center', text: TEST_CENTER };
+      if (toFar <= band && toFar <= toSide) return { kind: 'edge', text: testBandEdge(fmt(print.y_far)) };
+      if (toSide <= band) return { kind: 'end', text: TEST_BAND_END };
+      return { kind: 'between', text: testBetween(fmt(d), fmt(toEdge)) };
     }
-    if (mode === 'high' && toNear <= band && toNear <= toFar && toNear <= toSide) {
+    if (toNear <= band && toNear <= toFar && toNear <= toSide) {
       return { kind: 'near', text: TEST_NEAR };
     }
     if (toFar <= band && toFar <= toSide) return { kind: 'far', text: testFar(fmt(print.y_far)) };
@@ -3994,11 +4026,7 @@ export class ZoneMapCard extends HTMLElement {
     test.key = key;
     panel.dataset.filled = 'true';
     const [first, second] =
-      mode === 'high'
-        ? [TEST_CHECK_NEAR, TEST_CHECK_FAR]
-        : mode === 'strip'
-          ? [TEST_CHECK_WALL_LINE, TEST_CHECK_EDGE]
-          : [TEST_CHECK_CENTER, TEST_CHECK_EDGE];
+      mode === 'high' ? [TEST_CHECK_NEAR, TEST_CHECK_FAR] : [TEST_CHECK_CENTER, TEST_CHECK_EDGE];
     [
       ['testCheckCenter', first, test.center],
       ['testCheckEdge', second, test.edge],
@@ -4061,7 +4089,7 @@ export class ZoneMapCard extends HTMLElement {
     if (points.length < 3) return;
     const scale = this._frameScale || 1;
     const edge = this.darkMode ? COLOR.canvas.testEdgeDark : COLOR.canvas.testEdgeLight;
-    const reached = ['near', 'far', 'side', 'edge'].includes(test.kind);
+    const reached = ['near', 'far', 'side', 'edge', 'end'].includes(test.kind);
     ctx.save();
     ctx.beginPath();
     points.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
@@ -4070,19 +4098,19 @@ export class ZoneMapCard extends HTMLElement {
     ctx.lineWidth = 8 * scale;
     ctx.strokeStyle = `rgba(${edge}, ${reached ? 0.55 : 0.3})`;
     ctx.stroke();
-    if (mode === 'strip') {
+    if (mode === 'band') {
       const cx = this.valueToPixels(0, 'x');
       const cy = this.valueToPixels(0, 'y');
       const r = Math.abs(this.valueToPixels(TEST_CENTER_MM, 'x') - cx);
-      this._strokeTestCenter(ctx, cx, cy, r, test.kind === 'wall');
+      this._strokeTestCenter(ctx, cx, cy, r, test.kind === 'center');
     }
     ctx.restore();
   }
 
   /**
    * The ceiling unit at (0, 0): a disc ringed in the canvas color, with a
-   * tick toward the radar's +Y, turned with the rotation and the flip, so
-   * which way the map is turned stays in view. Sized in CSS px.
+   * tick toward the radar's +Y, turned with the rotation and the map's
+   * flip, so which way the map is turned stays in view. Sized in CSS px.
    */
   _drawCeilingPuck(ctx) {
     const scale = this._frameScale || 1;
@@ -4110,8 +4138,7 @@ export class ZoneMapCard extends HTMLElement {
   _puckFrame() {
     const x = this.valueToPixels(0, 'x');
     const y = this.valueToPixels(0, 'y');
-    const turn = this._mountInfo().geom.flip ? 180 : 0;
-    const facing = ((this.coneAngleDeg + turn) * Math.PI) / 180;
+    const facing = (this.coneAngleDeg * Math.PI) / 180;
     // valueToPixels carries the flip and the axis directions.
     let dirX = this.valueToPixels(1000 * Math.sin(facing), 'x') - x;
     let dirY = this.valueToPixels(1000 * Math.cos(facing), 'y') - y;
@@ -4272,7 +4299,10 @@ export class ZoneMapCard extends HTMLElement {
     if (full) hint = WALK_HINT_FULL;
     else if (visible === 0) hint = ceiling ? WALK_HINT_NOBODY_CEILING : WALK_HINT_NOBODY;
     else if (visible >= 2) hint = WALK_HINT_CROWD;
-    else if (corners === 0) hint = ceiling ? WALK_HINT_START_CEILING : WALK_HINT_START;
+    else if (corners === 0) {
+      const mirrored = this._mountInfo().geom.mirrored;
+      hint = ceiling ? WALK_HINT_START_CEILING : mirrored ? WALK_HINT_START_MIRRORED : WALK_HINT_START;
+    }
     else hint = walkHintNext(corners);
     const set = (id, apply) => {
       const element = this.shadowRoot.getElementById(id);
@@ -4333,10 +4363,7 @@ export class ZoneMapCard extends HTMLElement {
   /** The live targets Walk can mark a corner at: every target outside the
    *  ignore zones, where presence does not see them either. */
   _walkTargets() {
-    return this._currentTargets().filter(({ x, y }) => {
-      const m = this._toMap(x, y);
-      return !this._isIgnored(m.x, m.y);
-    });
+    return this._currentTargets().filter(({ x, y }) => !this._targetIgnored(x, y));
   }
 
   /**
@@ -5663,10 +5690,11 @@ export class ZoneMapCard extends HTMLElement {
    * out by FIT_MARGIN_FRACTION, grown to take in every stored zone so none is
    * cut off, then rounded out to whole grid steps of the map's unit so the
    * edges land on grid lines. Last, the short side is grown, in whole steps,
-   * to keep the canvas between FIT_MIN_ASPECT and square (a ceiling strip:
-   * _stripFit). It grows on the
+   * to keep the canvas between FIT_MIN_ASPECT and square. It grows on the
    * side the radar faces, so a wall-mounted radar stays on the edge it is
    * mounted on, and evenly when the radar faces neither way along that axis.
+   * A ceiling map keeps its radar at the center instead: the LD2460's is a
+   * square around its circle, the LD2450's hugs its band (_bandFit).
    *
    * The step depends on the span, through the 40 px line spacing, and
    * rounding out can widen the span past the next step, so the rounding
@@ -5690,10 +5718,20 @@ export class ZoneMapCard extends HTMLElement {
       box.yMin = Math.min(box.yMin, y);
       box.yMax = Math.max(box.yMax, y);
     });
+    const band = this._isCeiling() && !!this._footprint();
+    // The band's and zones' height around the radar.
+    let needed = 0;
     if (this._isTopDown()) {
       // A square centered on the ceiling radar, whatever the zones.
       const half = Math.max(-box.xMin, box.xMax, -box.yMin, box.yMax);
       Object.assign(box, { xMin: -half, xMax: half, yMin: -half, yMax: half });
+    } else if (band) {
+      // The radar stays at the center, whatever the zones.
+      const halfX = Math.max(-box.xMin, box.xMax);
+      const halfY = Math.max(-box.yMin, box.yMax);
+      Object.assign(box, { xMin: -halfX, xMax: halfX, yMin: -halfY, yMax: halfY });
+      const drawn = [...this._footprintMapPoints(), ...this._zonePoints()];
+      needed = 2 * Math.max(0, ...drawn.map((p) => Math.abs(p.y)));
     }
     const unit = this._displayUnit();
     const facing = (this.coneAngleDeg * Math.PI) / 180;
@@ -5701,11 +5739,10 @@ export class ZoneMapCard extends HTMLElement {
       const spanX = Math.max(1, fitted.xMax - fitted.xMin);
       return this._chooseGridStep(CANVAS_WIDTH_PX / spanX, spanX, unit);
     };
-    const strip = this._isCeiling() && !!this._footprint();
-    if (!strip) this._fitWidthSeen = 0;
+    if (!band) this._fitWidthSeen = 0;
     const fit = (step) => {
       const rounded = this._roundOut(box, step);
-      if (strip) return this._stripFit(box, rounded, step, Math.sin(facing));
+      if (band) return this._bandFit(needed, rounded, step);
       return this._shapeFit(rounded, step, Math.sin(facing), Math.cos(facing));
     };
     let step = stepFor(box);
@@ -5732,77 +5769,67 @@ export class ZoneMapCard extends HTMLElement {
 
   /**
    * The box around the radar and its footprint, grown by `grow`, with a
-   * margin on every side so the radar and wall line are not on the edge.
+   * margin on every side so the radar and the footprint are not on the
+   * edge. A ceiling band, which has the radar in its middle, gets the
+   * margin alone.
    */
   _footprintBox(grow) {
     const box = { xMin: 0, xMax: 0, yMin: 0, yMax: 0 };
+    const scale = this._mountInfo().geom.mirrored ? 1 : grow;
     this._footprintMapPoints().forEach(({ x, y }) => {
-      box.xMin = Math.min(box.xMin, x * grow);
-      box.xMax = Math.max(box.xMax, x * grow);
-      box.yMin = Math.min(box.yMin, y * grow);
-      box.yMax = Math.max(box.yMax, y * grow);
+      box.xMin = Math.min(box.xMin, x * scale);
+      box.xMax = Math.max(box.xMax, x * scale);
+      box.yMin = Math.min(box.yMin, y * scale);
+      box.yMax = Math.max(box.yMax, y * scale);
     });
     const pad = (grow - 1) * Math.max(box.xMax - box.xMin, box.yMax - box.yMin);
     return { xMin: box.xMin - pad, xMax: box.xMax + pad, yMin: box.yMin - pad, yMax: box.yMax + pad };
   }
 
-  /** Fit a turned ceiling strip's box, buttons below. */
-  _stripFit(box, rounded, step, facingX) {
+  /** Fit a ceiling band around the centered radar. */
+  _bandFit(needed, rounded, step) {
     const room = this._fitWidthPx();
     const cap = this._fitCapPx();
     this._fitWidthSeen = room;
     this._fitCapSeen = cap;
     // The height cap narrows a tall map below the room.
     let shown = room;
-    let fitted = this._stripFitAt(box, rounded, step, facingX, shown);
+    let fitted = this._bandFitAt(needed, rounded, step, shown);
     for (let pass = 0; pass < 4; pass += 1) {
       const ratio = (fitted.yMax - fitted.yMin) / (fitted.xMax - fitted.xMin);
       const capped = Math.min(room, cap / ratio);
       if (!(capped < shown - 0.5)) break;
       shown = capped;
-      fitted = this._stripFitAt(box, rounded, step, facingX, shown);
+      fitted = this._bandFitAt(needed, rounded, step, shown);
     }
     return fitted;
   }
 
-  /** _stripFit for a map shown `widthPx` CSS px wide. */
-  _stripFitAt(box, rounded, step, facingX, widthPx) {
-    // Capped so a tiny width cannot balloon the map.
-    const buttons = Math.min(SHORT_MAP_BUTTONS_PX / widthPx, CEILING_FIT_MAX_ASPECT / 3);
-    const needed = box.yMax - rounded.yMin;
+  /** _bandFit for a map shown `widthPx` wide. */
+  _bandFitAt(needed, rounded, step, widthPx) {
+    // Above and below; capped at tiny widths.
+    const buttons = 2 * Math.min(SHORT_MAP_BUTTONS_PX / widthPx, CEILING_FIT_MAX_ASPECT / 4);
     const fitted = { ...rounded };
-    // Wide enough that the strip and buttons fit the cap.
+    // Wide enough that the band and buttons fit the cap.
     const widest = needed / Math.max(CEILING_FIT_MIN_ASPECT, CEILING_FIT_MAX_ASPECT - buttons);
     const width0 = rounded.xMax - rounded.xMin;
-    const widen = (steps) => {
-      fitted.xMin = rounded.xMin;
-      fitted.xMax = rounded.xMax;
-      if (Math.abs(facingX) < 1e-6) {
-        const before = Math.floor(steps / 2);
-        fitted.xMin -= before * step;
-        fitted.xMax += (steps - before) * step;
-      } else if (facingX > 0) {
-        fitted.xMax += steps * step;
-      } else {
-        fitted.xMin -= steps * step;
-      }
-    };
-    let steps = width0 < widest ? Math.ceil((widest - width0) / step - 1e-9) : 0;
-    const height = rounded.yMax - rounded.yMin;
+    const height0 = rounded.yMax - rounded.yMin;
+    const pairs = (mm) => Math.ceil(mm / (2 * step) - 1e-9);
+    let wider = width0 < widest ? pairs(widest - width0) : 0;
     // Rounding up can pass the cap: widen and recheck.
     for (let pass = 0; pass < 8; pass += 1) {
-      widen(steps);
+      fitted.xMin = rounded.xMin - wider * step;
+      fitted.xMax = rounded.xMax + wider * step;
       const width = fitted.xMax - fitted.xMin;
       const minAspect = Math.min(
         CEILING_FIT_MAX_ASPECT,
-        Math.max(CEILING_FIT_MIN_ASPECT, SHORT_MAP_MIN_PX / widthPx, needed / width + buttons),
+        Math.max(CEILING_FIT_MIN_ASPECT, needed / width + buttons),
       );
-      fitted.yMax = rounded.yMax;
-      if (height < minAspect * width) {
-        fitted.yMax += Math.ceil((minAspect * width - height) / step - 1e-9) * step;
-      }
+      const taller = height0 < minAspect * width ? pairs(minAspect * width - height0) : 0;
+      fitted.yMin = rounded.yMin - taller * step;
+      fitted.yMax = rounded.yMax + taller * step;
       if (fitted.yMax - fitted.yMin <= CEILING_FIT_MAX_ASPECT * width + 1e-6) break;
-      steps += 1;
+      wider += 1;
     }
     return fitted;
   }
@@ -5825,7 +5852,7 @@ export class ZoneMapCard extends HTMLElement {
     return Math.max(MAP_MIN_HEIGHT_PX, screen - MAP_HEIGHT_ROOM_PX);
   }
 
-  /** Refit a strip when its width or height cap changed. */
+  /** Refit a ceiling band when its width or height cap changed. */
   _refitForWidth() {
     if (!this._fitWidthSeen) return false;
     if (this._fitWidthPx() === this._fitWidthSeen && this._fitCapPx() === this._fitCapSeen) return false;
@@ -5978,7 +6005,6 @@ export class ZoneMapCard extends HTMLElement {
       mount_height_mm: this._storedMountHeightMm,
       tilt_deg: this._previewTiltDeg ?? this._storedTiltDeg,
       target_height_mm: this._storedTargetHeightMm,
-      flip_room_side: this._storedFlip,
     };
   }
 
@@ -5995,7 +6021,6 @@ export class ZoneMapCard extends HTMLElement {
       this._storedTiltDeg,
       this._previewTiltDeg,
       this._storedTargetHeightMm,
-      this._storedFlip,
     ].join('|');
     if (this._mountInfoCache?.key === key) return this._mountInfoCache.info;
     const geom = mountGeometry(tracker, this._mount, this._mountConfig());
@@ -6059,7 +6084,6 @@ export class ZoneMapCard extends HTMLElement {
       TARGET_HEIGHT_MIN_MM,
       TARGET_HEIGHT_MAX_MM,
     );
-    this._storedFlip = config?.flip_room_side === true;
     this._trackerChanged();
     this._renderMapSettings();
   }
@@ -6099,7 +6123,6 @@ export class ZoneMapCard extends HTMLElement {
       this._storedTiltDeg ?? '',
       this._previewTiltDeg ?? '',
       this._storedTargetHeightMm ?? '',
-      this._storedFlip ? 'flip' : '',
       this._mountTracker() ?? '',
     ].join('|');
     if (key === this._trackerKey) return false;
@@ -6129,7 +6152,7 @@ export class ZoneMapCard extends HTMLElement {
     const shown = `${info.mount}:${info.topDown}`;
     const mountChanged = shown !== this._shownMount;
     this._shownMount = shown;
-    const printKey = info.footprint ? JSON.stringify([info.geom, this._storedFlip]) : '';
+    const printKey = info.footprint ? JSON.stringify(info.geom) : '';
     const printChanged = printKey !== (this._shownPrint ?? '');
     this._shownPrint = printKey;
     const radar = this._radarCone();
@@ -8497,7 +8520,8 @@ export class ZoneMapCard extends HTMLElement {
    * slot with a position then, in the map frame through today's rotation
    * (the flip comes with valueToPixels), whether one of today's ignore zones
    * holds it (history can be older than they are), its trail, and the detect
-   * zones its dot lights, by their current shapes. null without an answer.
+   * zones its dot lights, by their current shapes. On a ceiling LD2450 either
+   * of its two places counts, as for presence. null without an answer.
    */
   _replayFrame() {
     const { series, t } = this._history;
@@ -8509,12 +8533,13 @@ export class ZoneMapCard extends HTMLElement {
       const p = positionAt(slotSeries, t);
       if (!p) return;
       const m = this._toMap(p.x, p.y);
-      const ignored = this._isIgnored(m.x, m.y);
-      items.push({ slot, m, ignored, trail: trailAt(slotSeries, t, TRAIL_MS) });
+      const places = this._places(p.x, p.y);
+      const ignored = this._targetIgnored(p.x, p.y);
+      items.push({ slot, m, raw: p, ignored, trail: trailAt(slotSeries, t, TRAIL_MS) });
       // Presence drops a target inside an ignore zone, so it lights nothing.
       if (ignored) return;
       detectZones.forEach((zone) => {
-        if (pointInZone(zone.shape, zone.data, m.x, m.y)) lit.add(Number(zone.id));
+        if (places.some((at) => pointInZone(zone.shape, zone.data, at.x, at.y))) lit.add(Number(zone.id));
       });
     });
     return { items, lit };
@@ -8527,7 +8552,7 @@ export class ZoneMapCard extends HTMLElement {
     const grey = this.darkMode ? COLOR.canvas.ignoredTargetDark : COLOR.canvas.ignoredTargetLight;
     replay.items.forEach(({ slot, ignored, trail }) => {
       if (trail.length < 2) return;
-      this._drawTrail(ctx, trail, this._history.t, ignored ? grey : colors[slot % colors.length]);
+      this._drawTrailPair(ctx, trail, this._history.t, ignored ? grey : colors[slot % colors.length]);
     });
   }
 
@@ -8536,8 +8561,8 @@ export class ZoneMapCard extends HTMLElement {
   _drawReplayDots(replay) {
     const colors = COLOR.canvas.targetPalette;
     const numbers = COLOR.canvas.targetNumber;
-    replay.items.forEach(({ slot, m, ignored }) => {
-      this.drawCurrentPosition(m.x, m.y, colors[slot % colors.length], String(slot + 1), {
+    replay.items.forEach(({ slot, raw, ignored }) => {
+      this._drawDots(raw.x, raw.y, colors[slot % colors.length], String(slot + 1), {
         hollow: ignored,
         numberColor: numbers[slot % numbers.length],
       });
@@ -8553,17 +8578,21 @@ export class ZoneMapCard extends HTMLElement {
    * canvas, worked out once per frame instead of once per corner.
    */
   _drawCells(ctx, grid, rgb) {
-    const dz = this._mountInfo().geom.dz_mm;
-    // Rows under the drop join the wall-line row.
-    const painted = dz !== null ? wallLineCells(grid, dz) : { grid, row: 0 };
+    const geom = this._mountInfo().geom;
+    const dz = geom.dz_mm;
+    // Rows under the drop join the first floor row.
+    const painted = dz !== null ? floorCells(grid, dz) : { grid, row: 0 };
     const groups = bucketCells(painted.grid);
     if (!groups.length) return;
-    const toPixels = (x, y) => {
-      const m = this._toMap(x, y);
-      return { x: this.valueToPixels(m.x, 'x'), y: this.valueToPixels(m.y, 'y') };
-    };
+    const pixels = (m) => ({ x: this.valueToPixels(m.x, 'x'), y: this.valueToPixels(m.y, 'y') });
+    const toPixels = (x, y) => pixels(this._toMap(x, y));
     if (dz !== null) {
       this._drawBentCells(ctx, groups, rgb, toPixels, painted.row);
+      if (geom.mirrored) {
+        // Either side of a ceiling LD2450: painted on both.
+        const toTwin = (x, y) => pixels(this._places(x, y)[1]);
+        this._drawBentCells(ctx, groups, rgb, toTwin, painted.row);
+      }
       return;
     }
     const origin = toPixels(0, 0);
@@ -8592,15 +8621,15 @@ export class ZoneMapCard extends HTMLElement {
   }
 
   /** Raw cells on a corrected mount: each corner moved alone. */
-  _drawBentCells(ctx, groups, rgb, toPixels, wallRow) {
+  _drawBentCells(ctx, groups, rgb, toPixels, firstRow) {
     ctx.save();
     groups.forEach(({ alpha, cells }) => {
       ctx.fillStyle = `rgba(${rgb}, ${alpha})`;
       ctx.beginPath();
       cells.forEach(([ix, iy]) => {
         const x0 = ix * CELL_MM;
-        // The wall-line row starts at the wall.
-        const y0 = iy === wallRow ? 0 : iy * CELL_MM;
+        // The first row with depth starts under the radar.
+        const y0 = iy === firstRow ? 0 : iy * CELL_MM;
         const y1 = (iy + 1) * CELL_MM;
         const corners = [
           toPixels(x0, y0),
@@ -8705,10 +8734,15 @@ export class ZoneMapCard extends HTMLElement {
       const samples = this._trails.samples(slot);
       if (samples.length < 2) return;
       const at = this._trailReadings.get(slot) || samples[samples.length - 1];
-      const m = this._toMap(at.x, at.y);
-      const color = this._isIgnored(m.x, m.y) ? grey : colors[slot % colors.length];
-      this._drawTrail(ctx, samples, now, color);
+      const color = this._targetIgnored(at.x, at.y) ? grey : colors[slot % colors.length];
+      this._drawTrailPair(ctx, samples, now, color);
     });
+  }
+
+  /** A trail, and its twin on a ceiling LD2450. */
+  _drawTrailPair(ctx, points, now, color) {
+    this._drawTrail(ctx, points, now, color);
+    if (this._mountInfo().geom.mirrored) this._drawTrail(ctx, points, now, color, true);
   }
 
   /**
@@ -8718,16 +8752,19 @@ export class ZoneMapCard extends HTMLElement {
    * point that starts a new run (`brk`: its target had vanished) joins none
    * before it, and a silence over TRAIL_GAP_MS breaks it too, counted from
    * the last write merged into the point before (`tLast`), so a target that
-   * vanished and came back elsewhere is not joined to where it was.
+   * vanished and came back elsewhere is not joined to where it was. `twin`
+   * draws it on a ceiling LD2450's other side, dashed like the twin dot.
    */
-  _drawTrail(ctx, points, now, color) {
+  _drawTrail(ctx, points, now, color, twin = false) {
     const scale = this._frameScale || 1;
     ctx.save();
     ctx.strokeStyle = color;
     ctx.lineCap = 'round';
+    if (twin) ctx.setLineDash([4 * scale, 6 * scale]);
     let previous = null;
     points.forEach(({ t, tLast, x, y, brk }) => {
-      const m = this._toMap(x, y);
+      const places = twin ? this._places(x, y) : null;
+      const m = places ? places[places.length - 1] : this._toMap(x, y);
       const point = {
         t: tLast ?? t,
         x: this.valueToPixels(m.x, 'x'),
@@ -8832,6 +8869,8 @@ export class ZoneMapCard extends HTMLElement {
     const print = this._footprint();
     if (print) {
       const family = this._unitFamily(this._displayUnit());
+      const info = this._mountInfo();
+      if (info.geom.mirrored) return ceilingBandRangeLabel(...this._bandParts(print, info, family));
       return footprintRangeLabel(formatDistance(print.y_near, family), formatDistance(print.y_far, family));
     }
     return this._isTopDown()
@@ -8868,8 +8907,7 @@ export class ZoneMapCard extends HTMLElement {
     const halfHeight = this.unitLabelSize / 2;
     // A circle's caption stays below it, whatever the rotation.
     const print = this._footprint();
-    const turn = print && this._mountInfo().geom.flip ? 180 : 0;
-    const facing = this._isTopDown() ? 0 : ((this.coneAngleDeg + turn) * Math.PI) / 180;
+    const facing = this._isTopDown() ? 0 : (this.coneAngleDeg * Math.PI) / 180;
     const reach = print ? print.y_far : this.coneYMax;
     const arcX = this.valueToPixels(reach * Math.sin(facing), 'x');
     const arcY = this.valueToPixels(reach * Math.cos(facing), 'y');
@@ -9056,11 +9094,17 @@ export class ZoneMapCard extends HTMLElement {
     const colors = COLOR.canvas.targetPalette;
     const numbers = COLOR.canvas.targetNumber;
     this._currentTargets().forEach(({ slot, x, y }) => {
-      const m = this._toMap(x, y);
-      this.drawCurrentPosition(m.x, m.y, colors[slot % colors.length], String(slot + 1), {
-        hollow: this._isIgnored(m.x, m.y),
+      this._drawDots(x, y, colors[slot % colors.length], String(slot + 1), {
+        hollow: this._targetIgnored(x, y),
         numberColor: numbers[slot % numbers.length],
       });
+    });
+  }
+
+  /** A target's dot, and its twin on a ceiling. */
+  _drawDots(x, y, color, label, options) {
+    this._dots(x, y).forEach((dot) => {
+      this.drawCurrentPosition(dot.x, dot.y, color, label, { ...options, twin: dot.twin });
     });
   }
 
@@ -9920,7 +9964,7 @@ export class ZoneMapCard extends HTMLElement {
     }));
   }
 
-  /** An LD2450's footprint; on a ceiling, a dashed wall line. */
+  /** An LD2450's footprint, and a ceiling's puck. */
   _drawFootprint(ctx) {
     const points = this._footprintCanvasPoints();
     if (points.length >= 3) {
@@ -9935,22 +9979,7 @@ export class ZoneMapCard extends HTMLElement {
       ctx.stroke();
       ctx.restore();
     }
-    if (!this._isCeiling()) return;
-    const info = this._mountInfo();
-    const reach = footprintHalfWidth(info.geom, 0) * 1.15;
-    const a = rotateToMap(-reach, 0, this.coneAngleDeg || 0);
-    const b = rotateToMap(reach, 0, this.coneAngleDeg || 0);
-    const scale = this._frameScale || 1;
-    ctx.save();
-    ctx.setLineDash([8 * scale, 6 * scale]);
-    ctx.lineWidth = 2 * scale;
-    ctx.strokeStyle = COLOR.canvas.deviceConeStroke;
-    ctx.beginPath();
-    ctx.moveTo(this.valueToPixels(a.x, 'x'), this.valueToPixels(a.y, 'y'));
-    ctx.lineTo(this.valueToPixels(b.x, 'x'), this.valueToPixels(b.y, 'y'));
-    ctx.stroke();
-    ctx.restore();
-    this._drawCeilingPuck(ctx);
+    if (this._isCeiling()) this._drawCeilingPuck(ctx);
   }
 
   /** Straight pieces per arc: 48 per 120°, so a circle stays round. */
@@ -10114,7 +10143,7 @@ export class ZoneMapCard extends HTMLElement {
    * width every px size in the card (labels, lines, dots, the grid's 40 px
    * spacing) was made for. A YAML grid keeps the square 800 px it always
    * had. A fitted grid gets the grid's own shape (_shapeFit keeps it
-   * between FIT_MIN_ASPECT and square, _stripFit a ceiling strip between
+   * between FIT_MIN_ASPECT and square, _bandFit a ceiling band between
    * CEILING_FIT_MIN_ASPECT and CEILING_FIT_MAX_ASPECT), and the container takes the same
    * aspect ratio, so a meter is as long across as it is down and the cone
    * is not stretched. The aspect is the shape at 800 px, never what a

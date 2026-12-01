@@ -218,6 +218,7 @@ def _payload(hass: HomeAssistant, device_id: str) -> dict[str, Any]:
         # Saved mount settings; null or false means the default.
         STORE_MOUNT: device_mount(entry),
         **{key: settings.get(key) for key in MOUNT_NUMBER_KEYS},
+        # Unused since 2.7.0; older cards still read it.
         STORE_FLIP_ROOM_SIDE: device_flag(entry, STORE_FLIP_ROOM_SIDE),
         # TODO(REVIEW_REPORT.md X53): resolved per subscriber.  # noqa: FIX002, TD003
         # Every subscriber re-resolves on every signal (about 66 us each). Low

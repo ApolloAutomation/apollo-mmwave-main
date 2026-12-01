@@ -9,8 +9,8 @@
 
 export const CELL_MM = 200;
 
-/** Least floor depth of the wall-line row, in cells. */
-const WALL_ROW_MIN_DEPTH = 0.5;
+/** A corrected mount's first row's least depth, in cells. */
+const FIRST_ROW_MIN_DEPTH = 0.5;
 
 /** The faintest and strongest cell, as fill alpha. */
 const MIN_ALPHA = 0.06;
@@ -81,19 +81,19 @@ export class CellGrid {
   }
 }
 
-/** First row with depth on the floor. */
-export function wallLineRow(dzMm: number, cellMm = CELL_MM): number {
+/** A corrected mount's first row with floor depth. */
+export function firstFloorRow(dzMm: number, cellMm = CELL_MM): number {
   if (!(dzMm > 0) || !Number.isFinite(dzMm) || !(cellMm > 0)) return 0;
   let row = Math.floor(dzMm / cellMm);
   const depth = (far: number) => Math.sqrt(Math.max(0, far * far - dzMm * dzMm));
-  while (depth((row + 1) * cellMm) < WALL_ROW_MIN_DEPTH * cellMm) row += 1;
+  while (depth((row + 1) * cellMm) < FIRST_ROW_MIN_DEPTH * cellMm) row += 1;
   return row;
 }
 
-/** Rows under the drop added into the wall-line row. */
-export function wallLineCells(grid: CellGrid, dzMm: number): { grid: CellGrid; row: number } {
+/** Rows under the drop join the first floor row. */
+export function floorCells(grid: CellGrid, dzMm: number): { grid: CellGrid; row: number } {
   const cell = grid.cellMm;
-  const row = wallLineRow(dzMm, cell);
+  const row = firstFloorRow(dzMm, cell);
   if (row === 0) return { grid, row };
   const out = new CellGrid(cell);
   for (const [ix, iy, value] of grid.entries()) {

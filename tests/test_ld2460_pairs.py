@@ -145,9 +145,14 @@ async def test_a_mode_sensor_added_later_is_read_when_a_zone_empties(
     views: list[hold.Coverage] = []
     step = hold.HoldTracker.step
 
-    def spy(self, *args: Any, coverage: hold.Coverage = hold.SIDE_COVERAGE) -> bool:
+    def spy(
+        self,
+        *args: Any,
+        coverage: hold.Coverage = hold.SIDE_COVERAGE,
+        **more: Any,
+    ) -> bool:
         views.append(coverage)
-        return step(self, *args, coverage=coverage)
+        return step(self, *args, coverage=coverage, **more)
 
     monkeypatch.setattr(hold.HoldTracker, "step", spy)
     presence = await _with_zone(hass, ld2460_radar.id, hold_s=30)
@@ -276,5 +281,11 @@ async def test_an_ld2450_reads_its_saved_ceiling_not_the_ld2460_mode(
         "ld2450", None, {"mount": "ceiling", "ceiling_height_mm": 2000}
     )
     assert set(mounts) == {
-        trackers.Mount("ceiling", "saved", 2000, mounts_module.coverage_for(geom))
+        trackers.Mount(
+            "ceiling",
+            "saved",
+            2000,
+            mounts_module.coverage_for(geom),
+            mirrored=True,
+        )
     }

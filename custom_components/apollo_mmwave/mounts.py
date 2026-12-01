@@ -9,8 +9,12 @@ Tilting the radar down turns that plane about the baseline, which keeps the
 length, so tilt changes only what the beam covers, never y. ``floor_point``
 undoes the drop for a High or Ceiling mount: Y = sqrt(y^2 - dz^2), 0 when y
 is below dz. Looking straight down the radar cannot tell which side of its
-baseline someone is on, so a ceiling LD2450 puts everyone on the room side,
-+Y, unless Flip room side is on.
+baseline someone is on, so a ceiling LD2450 is ``mirrored``: a person at
+``floor_point``, (x, Y), may as well be at ``twin_point``, (x, -Y). Zone
+presence takes either place, the card draws both, and the footprint is the
+band both sides make, with the radar in its middle. The stored
+``flip_room_side`` of 2.5 and 2.6 picked one side; it is still read and
+saved, and changes nothing.
 
 dz is the mount height less the person height (where the radar sees a
 person best, their chest), never under MIN_DROP_MM. An LD2460 corrects its
@@ -47,12 +51,10 @@ from .const import (
     MOUNT_CEILING,
     MOUNT_HIGH,
     MOUNT_WALL,
-    STORE_FLIP_ROOM_SIDE,
 )
 from .hold import SIDE_COVERAGE, Coverage, Footprint
 from .store import (
     ceiling_height_mm,
-    device_flag,
     device_mount,
     mount_height_mm,
     target_height_mm,
@@ -84,7 +86,8 @@ class MountGeometry:
     ``height_mm`` is the ceiling height on a ceiling and the mount height
     on a High mount, None on a wall. ``tilt_deg`` (90 on a ceiling),
     ``target_height_mm`` and ``dz_mm`` are set for a High or Ceiling LD2450
-    only, and ``flip`` only for a Ceiling LD2450.
+    only, and ``mirrored`` only for a Ceiling LD2450, which cannot tell
+    which side of itself someone is on.
     """
 
     tracker: str | None
@@ -94,7 +97,7 @@ class MountGeometry:
     tilt_deg: int | None = None
     target_height_mm: int | None = None
     dz_mm: int | None = None
-    flip: bool = False
+    mirrored: bool = False
 
 
 def mount_rule(
@@ -154,7 +157,7 @@ def mount_geometry(
         tilt_deg(entry) if mount == MOUNT_HIGH else CEILING_TILT_DEG,
         target,
         height - min(target, height - MIN_DROP_MM),
-        mount == MOUNT_CEILING and device_flag(entry, STORE_FLIP_ROOM_SIDE),
+        mount == MOUNT_CEILING,
     )
 
 
@@ -162,8 +165,12 @@ def floor_point(geom: MountGeometry, x: float, y: float) -> tuple[float, float]:
     """Return a raw reading's floor point; the reading itself on a wall."""
     if geom.dz_mm is None:
         return x, y
-    forward = math.sqrt(max(0.0, y * y - geom.dz_mm * geom.dz_mm))
-    return x, -forward if geom.flip else forward
+    return x, math.sqrt(max(0.0, y * y - geom.dz_mm * geom.dz_mm))
+
+
+def twin_point(geom: MountGeometry, x: float, y: float) -> tuple[float, float] | None:
+    """Return the other place a floor point may be; None unless mirrored."""
+    return (x, -y) if geom.mirrored else None
 
 
 def half_width_mm(dz: float, forward: float) -> float:
@@ -189,21 +196,28 @@ def _band(geom: MountGeometry, dz: float) -> tuple[float, float]:
 
 
 def footprint_outline(
-    geom: MountGeometry, steps: int = FOOTPRINT_STEPS
+    geom: MountGeometry, steps: int | None = None
 ) -> tuple[tuple[float, float], ...]:
-    """Return a High or Ceiling LD2450's outline; () for any other mount."""
+    """
+    Return a High or Ceiling LD2450's outline; () for any other mount.
+
+    A mirrored mount's runs from its far edge on one side of the radar to
+    its far edge on the other, the radar in the middle. ``steps`` is the
+    rows less one; by default FOOTPRINT_STEPS a side.
+    """
     if geom.tracker != LD2450 or geom.dz_mm is None:
         return ()
     dz = float(geom.dz_mm)
     near, far = _band(geom, dz)
+    if geom.mirrored:
+        near = -far
+    if steps is None:
+        steps = FOOTPRINT_STEPS * (2 if geom.mirrored else 1)
     rows = [near + (far - near) * index / steps for index in range(steps + 1)]
-    outline = [(half_width_mm(dz, row), row) for row in rows] + [
-        (-half_width_mm(dz, row), row) for row in reversed(rows)
-    ]
-    if geom.flip:
-        # Mirrored, and reversed to stay counter-clockwise.
-        return tuple((x, -y) for x, y in reversed(outline))
-    return tuple(outline)
+    return tuple(
+        [(half_width_mm(dz, row), row) for row in rows]
+        + [(-half_width_mm(dz, row), row) for row in reversed(rows)]
+    )
 
 
 def coverage_zone_outline(
@@ -212,15 +226,16 @@ def coverage_zone_outline(
     """
     Return the card's coverage zone, floor frame; () for any other mount.
 
-    The outline with its wall line pushed COVERAGE_ZONE_WALL_MARGIN_MM away
-    from the room, so someone on the line is inside however the map turns
-    and rounds it.
+    The outline with a High mount's wall line pushed
+    COVERAGE_ZONE_WALL_MARGIN_MM away from the room, so someone on the line
+    is inside however the map turns and rounds it. A mirrored mount has no
+    wall line: its zone is the whole band.
     """
-    out = COVERAGE_ZONE_WALL_MARGIN_MM if geom.flip else -COVERAGE_ZONE_WALL_MARGIN_MM
-    return tuple(
-        (x, float(out)) if abs(y) <= WALL_LINE_MM else (x, y)
-        for x, y in footprint_outline(geom, steps)
-    )
+    outline = footprint_outline(geom, steps)
+    if geom.mirrored:
+        return outline
+    out = float(-COVERAGE_ZONE_WALL_MARGIN_MM)
+    return tuple((x, out) if abs(y) <= WALL_LINE_MM else (x, y) for x, y in outline)
 
 
 def footprint(geom: MountGeometry) -> Footprint | None:

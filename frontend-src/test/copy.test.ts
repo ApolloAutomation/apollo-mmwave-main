@@ -455,7 +455,9 @@ describe("zone map card copy module", () => {
     unlockTitle: [[false], [true]],
     mountSavedToast: [["wall"], ["ceiling"], ["high"]],
     highCoverageLine: [["0.6 m", "5.9 m"], ["1.8 ft", "19.3 ft"]],
-    ceilingStripLine: [["5.9 m", "1.2 m"]],
+    ceilingBandLine: [["5.9 m", "1.2 m"], ["19.3 ft", "3.9 ft"]],
+    ceilingBandRangeLabel: [["5.9 m", "1.2 m"]],
+    testBandEdge: [["1.2 m"]],
     mountRangeNote: [["Mount height", "1.2 m", "4.0 m"]],
     footprintRangeLabel: [["0.6 m", "5.9 m"]],
     testFar: [["5.9 m"]],
@@ -576,6 +578,40 @@ describe("zone map card copy module", () => {
     expect(texts).not.toContain("decoded");
     expect(copyProblems(texts)).toEqual([]);
     expect(texts.filter((t) => FILLER.test(t) || BRITISH.test(t))).toEqual([]);
+  });
+
+  it("words an LD2450 ceiling as a band with the radar in its middle", () => {
+    const copy = zoneMapCopy as Record<string, unknown>;
+    // The wall line and Flip room side left with the one-sided map.
+    for (const gone of [
+      "FLIP_ROOM_SIDE_LABEL",
+      "FLIP_ROOM_SIDE_ZONES",
+      "CEILING_STRIP_NOTE",
+      "ceilingStripLine",
+      "TEST_LABEL_CEILING_LD2450",
+      "TEST_CHECK_WALL_LINE",
+      "TEST_WALL_LINE",
+    ]) {
+      expect(copy[gone], gone).toBeUndefined();
+    }
+    const texts = zoneMapTexts();
+    expect(texts.filter((t) => /wall line|flip room side|room side|near a wall/i.test(t))).toEqual([]);
+    expect(zoneMapCopy.TEST_LABEL).toBe("Test center and edge");
+    expect(zoneMapCopy.COVERAGE_ZONE_LABEL).toBe("Add coverage zone");
+    expect(zoneMapCopy.CEILING_SIDE_EXPLAIN).toBe(
+      "Looking straight down, this radar cannot tell which side of it a person is on, so each person shows on both sides: a solid dot and a dashed twin. A zone turns on when either dot is in it."
+    );
+    expect(zoneMapCopy.ceilingBandLine("5.9 m", "1.2 m")).toBe(
+      "Covers a band about 5.9 m long and 1.2 m to each side of the radar."
+    );
+    expect(zoneMapCopy.CEILING_BAND_NOTE).toBe(
+      "A ceiling sensor of this kind only sees that band, not the whole room. For a whole room, mount it high on a wall and choose High."
+    );
+    expect(zoneMapCopy.ceilingBandRangeLabel("5.9 m", "1.2 m")).toBe("Coverage 5.9 m long, 1.2 m each side");
+    expect(zoneMapCopy.testBandEdge("1.2 m")).toBe(
+      "You are at the edge of the band, about 1.2 m to the side of the radar. Leaving from here counts as leaving."
+    );
+    expect(zoneMapCopy.WALK_HINT_START_MIRRORED).toContain("Keep to one side of the radar");
   });
 
   it("builds the zone map's sentences from their parts", () => {

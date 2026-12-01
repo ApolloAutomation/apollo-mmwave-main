@@ -17,7 +17,11 @@ from custom_components.apollo_mmwave.const import (
 )
 from custom_components.apollo_mmwave.hold import Reading
 from custom_components.apollo_mmwave.store import ZoneStore
-from custom_components.apollo_mmwave.targets import ReadingPairer, masked_readings
+from custom_components.apollo_mmwave.targets import (
+    ReadingPairer,
+    build_point_mirror,
+    masked_readings,
+)
 
 TARGET_1 = {
     "x": "sensor.r_pro_ld2450_target_1_x",
@@ -64,17 +68,21 @@ async def test_a_high_mount_places_people_by_their_floor_distance(
     assert hass.states.get(presence).state == expected
 
 
+FLIPPED = {**CEILING, "flip_room_side": True}
+
+
 @pytest.mark.parametrize(
     "case",
     [
-        (CEILING, _rect(900, 1200)),
-        ({**CEILING, "flip_room_side": True}, _rect(-1200, -900)),
+        (device, zone)
+        for device in (CEILING, FLIPPED)
+        for zone in (_rect(900, 1200), _rect(-1200, -900))
     ],
 )
-async def test_a_ceiling_mount_puts_people_on_the_room_side(
+async def test_a_ceiling_zone_on_either_side_takes_the_person(
     hass, entity_registry, init_integration, device_id, case
 ) -> None:
-    """(800, 2000) under a 2.7 m ceiling is 1054 mm out, or -1054 flipped."""
+    """(800, 2000) under a 2.7 m ceiling is 1054 mm out, on one side or the other."""
     _ = init_integration
     device, zone = case
     zones = {STORE_ZONES: {1: zone}}
@@ -82,6 +90,124 @@ async def test_a_ceiling_mount_puts_people_on_the_room_side(
     _set(hass, 800, 2000)
     await hass.async_block_till_done()
     assert hass.states.get(presence).state == "on"
+
+    # 2.2 m out is past the zone on both sides. Both axes are written.
+    _set(hass, 810, round(math.hypot(2200, 1700)))
+    await hass.async_block_till_done()
+    assert hass.states.get(presence).state == "off"
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        # Drawn on the one-sided map of 2.5 and 2.6.
+        (CEILING, _rect(900, 1200)),
+        # Drawn there with Flip room side on.
+        (FLIPPED, _rect(-1200, -900)),
+    ],
+)
+async def test_a_zone_saved_before_the_centered_map_still_triggers(
+    hass, entity_registry, init_integration, device_id, case
+) -> None:
+    """Old zones, flipped or not, turn on for the readings they did."""
+    _ = init_integration
+    device, zone = case
+    zones = {STORE_ZONES: {1: zone}}
+    presence = await _presence(hass, entity_registry, device_id, **zones, **device)
+    # Raw y 1920 to 2080 is 892 to 1198 mm out: 900 to 1200 is 1924 to 2081.
+    steps = [(2000, "on"), (1900, "off"), (2070, "on"), (2100, "off"), (1930, "on")]
+    for index, (raw_y, expected) in enumerate(steps):
+        # Both axes are written each time.
+        _set(hass, 800 + index, raw_y)
+        await hass.async_block_till_done()
+        assert hass.states.get(presence).state == expected
+
+
+@pytest.mark.parametrize("zone_y", [(900, 1200), (-1200, -900)])
+async def test_only_a_ceiling_ld2450_takes_either_side(
+    hass, entity_registry, init_integration, device_id, zone_y
+) -> None:
+    """On High the same reading is in the zone on its own side only."""
+    _ = init_integration
+    zones = {STORE_ZONES: {1: _rect(*zone_y)}}
+    presence = await _presence(hass, entity_registry, device_id, **zones, **HIGH)
+    _set(hass, 800, round(math.hypot(1054, 1200)))
+    await hass.async_block_till_done()
+    assert hass.states.get(presence).state == ("on" if zone_y[0] > 0 else "off")
+
+
+async def test_a_ceiling_twin_turns_with_the_rotation(
+    hass, entity_registry, init_integration, device_id
+) -> None:
+    """Rotation 90 maps the floor point (0, 1054) to (1054, 0), twin (-1054, 0)."""
+    _ = init_integration
+    zone = {
+        "shape": "rect",
+        "data": {"x_min": -1200, "x_max": -900, "y_min": -300, "y_max": 300},
+    }
+    device = {STORE_ZONES: {1: zone}, ATTR_ROTATION_DEG: 90, **CEILING}
+    presence = await _presence(hass, entity_registry, device_id, **device)
+    _set(hass, 0, 2000)
+    await hass.async_block_till_done()
+    assert hass.states.get(presence).state == "on"
+
+
+@pytest.mark.parametrize("ignore_y", [(900, 1200), (-1200, -900)])
+async def test_a_ceiling_ignore_zone_on_either_side_masks_the_person(
+    hass, entity_registry, init_integration, device_id, ignore_y
+) -> None:
+    """The radar cannot tell the sides apart, so neither can a mask."""
+    _ = init_integration
+    zones = {1: _rect(-3000, 3000), 2: _rect(*ignore_y, zone_type="ignore")}
+    presence = await _presence(
+        hass, entity_registry, device_id, **{STORE_ZONES: zones}, **CEILING
+    )
+    _set(hass, 800, 2000)
+    await hass.async_block_till_done()
+    assert hass.states.get(presence).state == "off"
+
+    _set(hass, 810, round(math.hypot(500, 1700)))
+    await hass.async_block_till_done()
+    assert hass.states.get(presence).state == "on"
+
+
+async def test_masked_readings_carry_a_ceiling_twin(hass) -> None:
+    """The twin is the floor point's other side, rotated like it."""
+    store = ZoneStore(hass)
+    store.devices["dev"] = {"zones": {}, **CEILING, ATTR_ROTATION_DEG: 90}
+    hass.states.async_set(PAIR["x"], "-400")
+    hass.states.async_set(PAIR["y"], "2000")
+
+    [reading] = masked_readings(hass, store, "dev", [PAIR])
+
+    out = math.sqrt(2000**2 - 1700**2)
+    assert reading.floor == pytest.approx((-400.0, out))
+    assert reading.map == pytest.approx((out, 400.0))
+    assert reading.twin == pytest.approx((-out, 400.0))
+    assert reading.places == (reading.map, reading.twin)
+    mirror = build_point_mirror(90)
+    assert mirror(*reading.map) == pytest.approx(reading.twin)
+
+
+async def test_a_ceiling_hold_measures_the_edge_of_the_side_that_is_inside(
+    hass, entity_registry, init_integration, device_id
+) -> None:
+    """Deep inside a zone on the twin's side is no walk out of it."""
+    _ = init_integration
+    # The zone lies on the far side only: x is free, Y -1150 to -50.
+    zone = {**_rect(-1150, -50), "hold_s": 30}
+    presence = await _presence(
+        hass, entity_registry, device_id, **{STORE_ZONES: {1: zone}}, **CEILING
+    )
+    # 600 mm out: 550 mm from either edge of the zone.
+    _set(hass, 100, round(math.hypot(600, 1700)))
+    await hass.async_block_till_done()
+    assert hass.states.get(presence).state == "on"
+
+    _set(hass, 0, 0)
+    await hass.async_block_till_done()
+    state = hass.states.get(presence)
+    assert (state.state, state.attributes["held"]) == ("on", True)
 
 
 async def test_rotation_turns_the_floor_point(
@@ -152,7 +278,7 @@ async def test_masked_readings_carry_raw_floor_and_map(hass) -> None:
 
 
 async def test_masked_readings_on_a_wall_are_unchanged(hass) -> None:
-    """No floor point is kept where it would equal raw."""
+    """No floor point is kept where it would equal raw, and no twin."""
     store = ZoneStore(hass)
     store.devices["dev"] = {"zones": {}, "tilt_deg": 45}
     hass.states.async_set(PAIR["x"], "0")

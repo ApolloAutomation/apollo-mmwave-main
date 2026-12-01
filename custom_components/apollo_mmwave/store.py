@@ -36,7 +36,7 @@ in-memory shape is::
             "mount_height_mm": 2500,  # optional, 1200 to 4000, never 2200
             "tilt_deg": 40,  # optional, 0 to 60, never 30
             "target_height_mm": 800,  # optional, 0 to 2000, never 1000
-            "flip_room_side": True,  # optional, only ever True
+            "flip_room_side": True,  # optional, only ever True; unused
         },
     }
 
@@ -46,7 +46,9 @@ off, off). Zone dicts load verbatim, so a hand edit can leave anything in
 ``zone_type`` or ``hold_s``; ``zone_type_of`` and ``zone_hold_s`` read what
 the service could not have written as the default, and every reader goes
 through them. The two radar flags load only when they are exactly ``True``,
-and ``device_flag`` reads them, ``flip_room_side`` among them. ``mount`` loads
+and ``device_flag`` reads them, ``flip_room_side`` among them (kept from 2.5
+and 2.6, where it picked a ceiling LD2450's side; nothing reads it for
+placing people now). ``mount`` loads
 only as exactly "high" or "ceiling", and each mount number only as an int in
 its range other than its default; ``device_mount`` and ``mount_number`` (with
 ``ceiling_height_mm``, ``mount_height_mm``, ``tilt_deg`` and

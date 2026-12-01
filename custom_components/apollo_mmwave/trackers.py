@@ -125,12 +125,20 @@ class Mount:
     source: str
     height_mm: int
     coverage: Coverage | Footprint
+    # A ceiling LD2450: either side is possible.
+    mirrored: bool = False
 
 
 def mount_for(tracker: str, mode_state: str | None, entry: Any) -> Mount:
     """Return the Mount ``mount_rule`` gives, with the entry's ceiling height."""
     geom = mount_geometry(tracker, mode_state, entry)
-    return Mount(geom.mount, geom.source, ceiling_height_mm(entry), coverage_for(geom))
+    return Mount(
+        geom.mount,
+        geom.source,
+        ceiling_height_mm(entry),
+        coverage_for(geom),
+        geom.mirrored,
+    )
 
 
 def _mode_state(hass: HomeAssistant, device_id: str, tracker: str) -> str | None:

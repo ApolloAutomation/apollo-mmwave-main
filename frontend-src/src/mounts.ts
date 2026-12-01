@@ -1,5 +1,6 @@
 /** Radar mounts and floor correction, twin of the backend. */
 // Reported y is sqrt(Y^2 + dz^2); tilt never moves points.
+// A ceiling LD2450 cannot tell sides apart: it is mirrored.
 
 export const MOUNT_WALL = "wall";
 export const MOUNT_HIGH = "high";
@@ -12,6 +13,7 @@ export const STORE_CEILING_HEIGHT_MM = "ceiling_height_mm";
 export const STORE_MOUNT_HEIGHT_MM = "mount_height_mm";
 export const STORE_TILT_DEG = "tilt_deg";
 export const STORE_TARGET_HEIGHT_MM = "target_height_mm";
+/** Unused since 2.7.0; still stored and sent. */
 export const STORE_FLIP_ROOM_SIDE = "flip_room_side";
 
 export const CEILING_HEIGHT_DEFAULT_MM = 2700;
@@ -52,6 +54,7 @@ export interface MountConfig {
   mount_height_mm?: unknown;
   tilt_deg?: unknown;
   target_height_mm?: unknown;
+  /** Stored by 2.5 and 2.6; unused. */
   flip_room_side?: unknown;
 }
 
@@ -68,8 +71,8 @@ export interface MountGeometry {
   target_height_mm: number | null;
   /** The drop taken out of y, else null. */
   dz_mm: number | null;
-  /** An LD2450 ceiling with Flip room side on. */
-  flip: boolean;
+  /** An LD2450 ceiling: either side is possible. */
+  mirrored: boolean;
 }
 
 export interface Point {
@@ -81,7 +84,7 @@ export interface Point {
 export interface Footprint {
   y_near: number;
   y_far: number;
-  /** Counter-clockwise, 2 * (FOOTPRINT_STEPS + 1) points. */
+  /** Counter-clockwise; a ceiling's reaches y_far both ways. */
   outline: Point[];
 }
 
@@ -161,12 +164,12 @@ export function mountGeometry(
   let tilt: number | null = null;
   let target: number | null = null;
   let dz: number | null = null;
-  let flip = false;
+  let mirrored = false;
   if (corrected && height !== null) {
     tilt = mount === "high" ? tiltDeg(config) : CEILING_TILT_DEG;
     target = targetHeightMm(config);
     dz = height - Math.min(target, height - MIN_DROP_MM);
-    flip = mount === "ceiling" && config?.flip_room_side === true;
+    mirrored = mount === "ceiling";
   }
   return {
     tracker: tracker ?? null,
@@ -176,16 +179,20 @@ export function mountGeometry(
     tilt_deg: tilt,
     target_height_mm: target,
     dz_mm: dz,
-    flip,
+    mirrored,
   };
 }
 
-/** A raw reading moved to the floor, room side up. */
+/** A raw reading moved to the floor. */
 export function floorPoint(geom: MountGeometry, x: number, y: number): Point {
   const dz = geom.dz_mm;
   if (dz === null) return { x, y };
-  const out = Math.sqrt(Math.max(0, y * y - dz * dz));
-  return { x, y: geom.flip ? -out : out };
+  return { x, y: Math.sqrt(Math.max(0, y * y - dz * dz)) };
+}
+
+/** A floor point's other place; null unless mirrored. */
+export function twinPoint(geom: MountGeometry, x: number, y: number): Point | null {
+  return geom.mirrored ? { x, y: -y } : null;
 }
 
 /** Half the footprint's width at `y` out (mm), floor frame. */
@@ -214,25 +221,34 @@ function footprintBand(geom: MountGeometry): { near: number; far: number } {
   return { near: Math.min(near, far), far };
 }
 
-/** Outline up the right side, back down the left. */
-export function footprintOutline(geom: MountGeometry, steps = FOOTPRINT_STEPS): Point[] {
+/**
+ * Outline up the right side, back down the left. A mirrored mount's
+ * runs from its far edge on one side of the radar to its far edge on
+ * the other. `steps` is the rows less one; by default FOOTPRINT_STEPS a
+ * side.
+ */
+export function footprintOutline(geom: MountGeometry, steps?: number): Point[] {
   const { near, far } = footprintBand(geom);
+  const low = geom.mirrored ? -far : near;
+  const count = steps ?? FOOTPRINT_STEPS * (geom.mirrored ? 2 : 1);
   const rows: number[] = [];
-  for (let i = 0; i <= steps; i += 1) rows.push(near + ((far - near) * i) / steps);
+  for (let i = 0; i <= count; i += 1) rows.push(low + ((far - low) * i) / count);
   const right = rows.map((y) => ({ x: footprintHalfWidth(geom, y), y }));
   const left = [...rows].reverse().map((y) => ({ x: -footprintHalfWidth(geom, y), y }));
-  const outline = [...right, ...left];
-  return geom.flip ? outline.reverse().map((p) => ({ x: p.x, y: -p.y })) : outline;
+  return [...right, ...left];
 }
 
 /**
- * The card's coverage zone: the outline, its wall line pushed
+ * The card's coverage zone: the outline, a High mount's wall line pushed
  * COVERAGE_ZONE_WALL_MARGIN_MM away from the room, so someone on the
- * line is inside however the map turns and rounds it.
+ * line is inside however the map turns and rounds it. A mirrored mount
+ * has no wall line: its zone is the whole band.
  */
 export function coverageZoneOutline(geom: MountGeometry, steps = COVERAGE_ZONE_STEPS): Point[] {
-  const out = geom.flip ? COVERAGE_ZONE_WALL_MARGIN_MM : -COVERAGE_ZONE_WALL_MARGIN_MM;
-  return footprintOutline(geom, steps).map((p) => (Math.abs(p.y) <= WALL_LINE_MM ? { x: p.x, y: out } : p));
+  const outline = footprintOutline(geom, steps);
+  if (geom.mirrored) return outline;
+  const out = -COVERAGE_ZONE_WALL_MARGIN_MM;
+  return outline.map((p) => (Math.abs(p.y) <= WALL_LINE_MM ? { x: p.x, y: out } : p));
 }
 
 /** What an LD2450 on High or Ceiling covers; undefined otherwise. */
@@ -284,9 +300,9 @@ const wallSide = (a: Point, b: Point) => Math.abs(a.y) <= WALL_LINE_MM && Math.a
 
 /**
  * Distance to the view's edge in mm, 0 outside. A footprint side on
- * Y = 0 is the wall line, which nobody walks out across: a point on it
- * is inside, a point past it folds back across it, and only the other
- * sides count, as in hold.py.
+ * Y = 0 is a High mount's wall line, which nobody walks out across: a
+ * point on it is inside, a point past it folds back across it, and only
+ * the other sides count, as in hold.py. A ceiling's band has none.
  */
 export function coverageEdgeDistanceMm(x: number, yIn: number, coverage: Coverage): number {
   let y = yIn;
