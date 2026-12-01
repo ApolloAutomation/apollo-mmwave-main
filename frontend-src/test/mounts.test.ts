@@ -125,7 +125,7 @@ describe("the footprint", () => {
     expect(shoelace(footprintOutline(high))).toBeGreaterThan(0);
     expect(shoelace(footprintOutline(ceiling))).toBeGreaterThan(0);
     expect(footprintOutline(high)).toHaveLength(2 * (FOOTPRINT_STEPS + 1));
-    // The same rows a side, and one on the radar's own line.
+    // The same rows a side, one on the line.
     const band = footprintOutline(ceiling);
     expect(band).toHaveLength(2 * (2 * FOOTPRINT_STEPS + 1));
     const far = footprint(ceiling)!.y_far;

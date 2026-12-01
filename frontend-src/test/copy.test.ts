@@ -582,7 +582,7 @@ describe("zone map card copy module", () => {
 
   it("words an LD2450 ceiling as a band with the radar in its middle", () => {
     const copy = zoneMapCopy as Record<string, unknown>;
-    // The wall line and Flip room side left with the one-sided map.
+    // The wall line and Flip room side are gone.
     for (const gone of [
       "FLIP_ROOM_SIDE_LABEL",
       "FLIP_ROOM_SIDE_ZONES",
@@ -611,7 +611,9 @@ describe("zone map card copy module", () => {
     expect(zoneMapCopy.testBandEdge("1.2 m")).toBe(
       "You are at the edge of the band, about 1.2 m to the side of the radar. Leaving from here counts as leaving."
     );
-    expect(zoneMapCopy.WALK_HINT_START_MIRRORED).toContain("Keep to one side of the radar");
+    expect(zoneMapCopy.WALK_HINT_START_MIRRORED).toBe(
+      "Stand still in one corner of the zone for about 3 seconds, then press Corner here. Walk every corner on the same side of the radar. The radar cannot tell its two sides apart, so a zone walked on one side also turns on for someone the same distance out on the other side."
+    );
   });
 
   it("builds the zone map's sentences from their parts", () => {

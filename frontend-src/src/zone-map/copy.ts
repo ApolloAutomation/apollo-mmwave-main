@@ -276,7 +276,7 @@ export const WALK_HINT_START_CEILING =
 export const WALK_HINT_NOBODY_CEILING = "Nobody is on the map. Walk under the radar.";
 // Under a ceiling LD2450, which cannot tell sides apart.
 export const WALK_HINT_START_MIRRORED =
-  "Stand still in one corner of the zone for about 3 seconds, then press Corner here. Keep to one side of the radar: the zone counts on the other side too.";
+  "Stand still in one corner of the zone for about 3 seconds, then press Corner here. Walk every corner on the same side of the radar. The radar cannot tell its two sides apart, so a zone walked on one side also turns on for someone the same distance out on the other side.";
 
 /** The Walk hint once `n` corners are marked (`n` is 1 or more). */
 export function walkHintNext(n: number): string {

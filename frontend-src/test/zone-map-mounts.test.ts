@@ -36,6 +36,7 @@ import {
   testBandEdge,
   testBetween,
   testFar,
+  testLostInside,
   testOut,
 } from "../src/zone-map/copy";
 
@@ -209,13 +210,13 @@ describe("Mounted on, for an LD2450", () => {
     expect($(card, "coneRotationLabel").textContent).toBe("Map rotation: ");
     expect(card._rangeLabelText()).toBe(ceilingBandRangeLabel("5.9 m", "1.2 m"));
     expect(card._isTopDown()).toBe(false);
-    // Nothing on the card names a wall, a room side or a flip of it.
+    // The card names no wall, room side or flip.
     for (const id of ["flipSideOption", "flipSideToggle", "flipSideHint", "ceilingStripNote"]) {
       expect($(card, id)).toBeNull();
     }
     const details = $(card, "mountDetails").textContent;
     expect(details).not.toMatch(/wall line|room side|near a wall/i);
-    // Map rotation and the left to right flip are still there.
+    // Map rotation and the display flip stay.
     expect($(card, "coneAngleSlider")).not.toBeNull();
     expect($(card, "mirrorToggle")).not.toBeNull();
   });
@@ -498,7 +499,7 @@ describe("where targets are drawn", () => {
     expect(dots[1].x).toBeCloseTo(800, 6);
     expect(dots[0].y).toBeCloseTo(1053.6, 0);
     expect(dots[1].y).toBeCloseTo(-1053.6, 0);
-    // The twin is drawn at the same size, with a dashed rim.
+    // The twin: the same size, a dashed rim.
     const arcs: number[] = [];
     const dashes: number[][] = [];
     card.ctx = new Proxy({} as any, {
@@ -530,8 +531,8 @@ describe("where targets are drawn", () => {
     let dots = drawnDots(card);
     expect(dots).toHaveLength(1);
     expect(dots[0]).toMatchObject({ x: 300, y: 0, twin: false, label: "1" });
-    // A step out, the two dots still overlap: one dot on the line.
-    const merge = card._dotRadius() / 2 / card.pxPerY;
+    // A step out they would overlap: still one dot.
+    const merge = card._dotRadius() / card.pxPerY;
     expect(merge).toBeGreaterThan(20);
     at(card, hass, [[310, raw(merge * 0.9, 1700)]]);
     dots = drawnDots(card);
@@ -543,6 +544,8 @@ describe("where targets are drawn", () => {
     expect(dots).toHaveLength(2);
     expect(dots[0].y).toBeCloseTo(merge * 1.5, 3);
     expect(dots[1].y).toBeCloseTo(-merge * 1.5, 3);
+    // Apart, their rims never cross.
+    expect((dots[0].y - dots[1].y) * card.pxPerY).toBeGreaterThan(2 * card._dotRadius());
   });
 
   it("greys both dots when an ignore zone holds either of them", async () => {
@@ -568,7 +571,7 @@ describe("where targets are drawn", () => {
     const mid = card.valueToPixels(0, "x");
     const right = card.valueToPixels(800, "x");
     expect(right).toBeGreaterThan(mid);
-    // Flipped: the same two dots, drawn on the map's other half.
+    // Flipped: the same two dots, mirrored left to right.
     push(card, hass, { mirror_x: true });
     expect($(card, "mirrorToggle").checked).toBe(true);
     expect(card.valueToPixels(0, "x")).toBeCloseTo(mid, 6);
@@ -622,6 +625,35 @@ describe("where targets are drawn", () => {
     runs.length = 0;
     high._drawTrailPair(ctx, trail, 1200, "red");
     expect(runs).toHaveLength(1);
+  });
+
+  it("runs a twin trail's dashes on across short steps", async () => {
+    const card = await mount(hassOf({ payload: CEILING }));
+    const offsets: number[] = [];
+    const ctx = new Proxy({} as any, {
+      get: (target, prop) => (prop in target ? target[prop] : () => {}),
+      set: (target, prop, value) => {
+        if (prop === "lineDashOffset") offsets.push(value);
+        target[prop] = value;
+        return true;
+      },
+    });
+    // 50 mm steps: each shorter than one dash.
+    const trail = [0, 1, 2, 3].map((i) => ({ t: 1000 + i * 100, x: i * 50, y: raw(600, 1700) }));
+    card._drawTrail(ctx, trail, 1400, "red", true);
+    const step = 50 * card.pxPerX;
+    expect(offsets).toHaveLength(3);
+    offsets.forEach((offset, i) => expect(offset).toBeCloseTo(i * step, 6));
+    expect(ctx.lineCap).toBe("butt");
+    // The solid trail keeps its round caps and no offset.
+    offsets.length = 0;
+    card._drawTrail(ctx, trail, 1400, "red");
+    expect(offsets).toHaveLength(0);
+    expect(ctx.lineCap).toBe("round");
+    // A break starts the dashes again.
+    const broken = [...trail, { t: 1500, x: 2000, y: raw(600, 1700), brk: true }, { t: 1600, x: 2050, y: raw(600, 1700) }];
+    card._drawTrail(ctx, broken, 1600, "red", true);
+    expect(offsets[offsets.length - 1]).toBe(0);
   });
 
   it("lights a zone in a ceiling replay by either side, and draws both dots", async () => {
@@ -764,7 +796,7 @@ describe("where targets are drawn", () => {
     grid.add(410, 3010, 20);
     card._drawCells(ctx, grid, "0, 0, 0");
     const quads = fills.flatMap((fill) => fill.quads.map((quad) => ({ alpha: fill.alpha, quad })));
-    // A ceiling paints each cell on both sides of the radar.
+    // A ceiling paints each cell on both sides.
     expect(quads).toHaveLength(2 * sides.length);
     const under = quads.filter(({ quad }) => Math.abs(quad[0][0] - card.valueToPixels(0, "x")) < 1e-6);
     expect(under).toHaveLength(sides.length);
@@ -857,7 +889,10 @@ describe("where targets are drawn", () => {
     card._history.series = { slots: new Map([[0, slot]]), since: 0, now: 2000, count: 1 };
     card._history.t = 1500;
     const frame = card._replayFrame();
-    expect(frame.items[0].m.y).toBeCloseTo(1000, -1);
+    // Its dot is drawn on the floor.
+    const { raw: point } = frame.items[0];
+    expect(point).toMatchObject({ x: 0, y: 1562 });
+    expect(card._dots(point.x, point.y)[0].y).toBeCloseTo(1000, -1);
     expect($(card, "historyMountNote").hidden).toBe(false);
   });
 
@@ -891,7 +926,7 @@ describe("where targets are drawn", () => {
     expect(calls.filter((c) => c === "lineTo")).toHaveLength(98);
     expect(calls).not.toContain("setLineDash");
     expect(calls).toContain("arc");
-    // The band is its own mirror image around the radar's dot.
+    // The band mirrors itself around the radar.
     const cx = card.valueToPixels(0, "x");
     const cy = card.valueToPixels(0, "y");
     const outline = path.slice(0, 98);
@@ -955,7 +990,7 @@ describe("the room tools on High and Ceiling", () => {
     const g = mountGeometry("ld2450", null, payload);
     const far = footprintOutline(g)[0].y;
     expect(far).toBeLessThan(-1000);
-    // Under the radar and out to each side, on both sides.
+    // Under the radar, and out on both sides.
     for (const [x, y] of [
       [0, 1600],
       [1000, 1700],
@@ -1037,6 +1072,17 @@ describe("Test near and far edge, and Test center and edge", () => {
     expect($(card, "testPanel").textContent).not.toMatch(/wall/i);
   });
 
+  it("says a lost tester was where the band's last message put them", async () => {
+    const hass = hassOf({ payload: CEILING });
+    const card = await mount(hass);
+    $(card, "btnTestChip").click();
+    // 2.5 m along, 0.1 m off the line.
+    at(card, hass, [[2500, raw(100, 1700)]]);
+    expect($(card, "testMessage").textContent).toBe(testBetween("2.5 m", "0.4 m"));
+    at(card, hass, []);
+    expect($(card, "testMessage").textContent).toBe(testLostInside("2.5 m"));
+  });
+
   it("ticks the band's edge at an end of it too", async () => {
     const hass = hassOf({ payload: CEILING });
     const card = await mount(hass);
@@ -1088,13 +1134,21 @@ describe("Map settings on a phone", () => {
 });
 
 describe("the grid line under Map settings", () => {
-  it("ends the coverage sentence once on High and Ceiling", async () => {
-    for (const payload of [HIGH, CEILING]) {
-      const card = await mount(hassOf({ payload }));
-      const text = $(card, "gridInfo").textContent;
-      expect(text).toMatch(/Radar range: Covers /);
-      expect(text).not.toMatch(/[a-z]\.\./);
-    }
+  it("ends the coverage sentence once on High", async () => {
+    const card = await mount(hassOf({ payload: HIGH }));
+    const text = $(card, "gridInfo").textContent;
+    expect(text).toMatch(/Radar range: Covers /);
+    expect(text).not.toMatch(/[a-z]\.\./);
+  });
+
+  it("gives a ceiling band its caption, not its sentence again", async () => {
+    const card = await mount(hassOf({ payload: CEILING }));
+    const text = $(card, "gridInfo").textContent;
+    expect(text).toContain(` ${ceilingBandRangeLabel("5.9 m", "1.2 m")}. `);
+    expect(text).not.toMatch(/Radar range|Covers/);
+    expect(text).not.toMatch(/[a-z]\.\./);
+    // The sentence is said once, higher up.
+    expect($(card, "footprintLine").textContent).toBe(ceilingBandLine("5.9 m", "1.2 m"));
   });
 });
 
@@ -1142,7 +1196,7 @@ describe("the fitted map on High and Ceiling", () => {
     }
   });
 
-  /** The band's box and how much of the fitted map it takes. */
+  /** The band's box, and its share of the map. */
   function bandIn(card: any, grid: any) {
     const points = card._footprintMapPoints();
     const xs = points.map((p: any) => p.x);
@@ -1161,13 +1215,13 @@ describe("the fitted map on High and Ceiling", () => {
     for (const feet of [false, true]) {
       const card = await mount(hassOf({ payload: CEILING, feet }));
       const grid = card._fittedGrid();
-      // The radar is the middle of the map, on both axes.
+      // The radar is the map's middle, on both axes.
       expect(grid.xMin).toBeCloseTo(-grid.xMax, 6);
       expect(grid.yMin).toBeCloseTo(-grid.yMax, 6);
       expect(shape(grid)).toBeLessThan(0.6);
       const band = bandIn(card, grid);
       expect(band.inside).toBe(true);
-      // No thin sliver in an empty map: the band fills most of it.
+      // No thin sliver: the band fills the map.
       expect(band.wide).toBeGreaterThanOrEqual(0.8);
       expect(band.tall).toBeGreaterThanOrEqual(0.45);
     }
@@ -1187,11 +1241,11 @@ describe("the fitted map on High and Ceiling", () => {
     expect((tall.yMax - tall.yMin) * pxPerMm).toBeGreaterThanOrEqual(240);
     expect(tall.yMax - tall.yMin).toBeGreaterThan(wide.yMax - wide.yMin);
     expect(tall.yMin).toBeCloseTo(-tall.yMax, 6);
-    // Both long edges stay clear of the buttons at the corners.
+    // Both long edges stay clear of the buttons.
     const band = bandIn(card, tall);
     expect((tall.yMax - band.box.yMax) * pxPerMm).toBeGreaterThanOrEqual(76 - 1);
     expect((band.box.yMin - tall.yMin) * pxPerMm).toBeGreaterThanOrEqual(76 - 1);
-    // The band still spans the map, a third of its height.
+    // The band still spans the map.
     expect(band.wide).toBeGreaterThanOrEqual(0.8);
     expect(band.tall).toBeGreaterThanOrEqual(0.33);
     push(card, hass, { ceiling_height_mm: 4000 });
@@ -1206,55 +1260,73 @@ describe("the fitted map on High and Ceiling", () => {
     const pxPerMm = 800 / (grid.xMax - grid.xMin);
     expect((grid.yMax - grid.yMin) / (grid.xMax - grid.xMin)).toBeLessThan(0.75);
     expect((grid.yMax - 2000) * pxPerMm).toBeGreaterThanOrEqual(76);
-    // The zone reaches farther one way; the map grows both ways.
+    // The zone reaches one way; the map grows both.
     expect(grid.xMin).toBeLessThanOrEqual(-5000);
     expect(grid.xMax).toBeCloseTo(-grid.xMin, 6);
     expect(grid.yMin).toBeCloseTo(-grid.yMax, 6);
   });
 
+  /** The width a card's map shows at, in CSS px. */
+  const shownAt = (grid: any, width: number) =>
+    Math.min(width, (window.innerHeight - 200) / ((grid.yMax - grid.yMin) / (grid.xMax - grid.xMin)));
+
   // 270 is stored as -90: rotation_deg is held to -180..180.
   for (const [label, rotation] of [["0", 0], ["45", 45], ["90", 90], ["180", 180], ["270", -90], ["-120", -120]] as const) {
     it(`fits a ceiling band turned ${label} degrees around the radar`, async () => {
       for (const feet of [false, true]) {
-        for (const width of [800, 500, 340]) {
+        for (const width of [800, 606, 500, 340]) {
           const card = await mount(hassOf({ feet, payload: { ...CEILING, rotation_deg: rotation } }));
           card._cssMapWidth = width;
           const grid = card._fittedGrid();
           const spanX = grid.xMax - grid.xMin;
           const spanY = grid.yMax - grid.yMin;
-          const pxPerMm = width / spanX;
+          const shown = shownAt(grid, width);
+          const pxPerMm = shown / spanX;
           // The radar is the middle of the map.
           expect(grid.xMin).toBeCloseTo(-grid.xMax, 6);
           expect(grid.yMin).toBeCloseTo(-grid.yMax, 6);
-          // Every edge is on a grid line.
-          for (const edge of [grid.xMax, grid.yMax]) {
-            expect(Math.abs(edge / grid.step - Math.round(edge / grid.step))).toBeLessThan(1e-6);
-          }
+          // The side edges are on grid lines.
+          expect(Math.abs(grid.xMax / grid.step - Math.round(grid.xMax / grid.step))).toBeLessThan(1e-6);
           const band = bandIn(card, grid);
           expect(band.inside).toBe(true);
           // The buttons stay clear of the band, above and below.
-          expect((grid.yMax - band.box.yMax) * pxPerMm).toBeGreaterThanOrEqual(76 - 1);
+          const clear = (grid.yMax - band.box.yMax) * pxPerMm;
+          expect(clear).toBeGreaterThanOrEqual(76 - 1);
           expect((band.box.yMin - grid.yMin) * pxPerMm).toBeGreaterThanOrEqual(76 - 1);
-          // Never a sliver: tall enough for every button over the map.
-          expect(spanY * pxPerMm).toBeGreaterThanOrEqual(240);
-          expect(spanY / spanX).toBeGreaterThanOrEqual(0.3);
-          expect(spanY / spanX).toBeLessThanOrEqual(1.5 + 1e-9);
-          // Not mostly empty: the band's box takes a good part of the map.
-          expect(band.wide * band.tall).toBeGreaterThanOrEqual(0.18);
+          // No spare grid past the buttons.
+          if (spanY * pxPerMm > 241) expect(clear).toBeLessThanOrEqual(76 + 1);
+          // Never a sliver: tall and wide enough for every button.
+          expect(spanY * pxPerMm).toBeGreaterThanOrEqual(240 - 1);
+          expect(shown).toBeGreaterThanOrEqual(300 - 1);
+          expect(spanY / spanX).toBeLessThanOrEqual(2 + 1e-9);
           if (rotation === 0 || rotation === 180) {
-            expect(spanY / spanX).toBeLessThan(0.9);
+            expect(shown).toBe(width);
             expect(band.wide).toBeGreaterThanOrEqual(0.8);
+            expect(band.tall).toBeGreaterThanOrEqual(0.35);
           } else if (Math.abs(rotation) === 90) {
+            // The map narrows to hug an upright band.
+            if (width > 400) expect(shown).toBeLessThan(width);
             expect(spanY).toBeGreaterThan(spanX);
-            expect(band.tall).toBeGreaterThanOrEqual(0.6);
+            expect(band.wide).toBeGreaterThanOrEqual(0.39);
+            expect(band.tall).toBeGreaterThanOrEqual(0.7);
           } else if (rotation === 45) {
-            expect(band.wide).toBeGreaterThanOrEqual(0.7);
-            expect(band.tall).toBeGreaterThanOrEqual(0.55);
+            expect(band.wide).toBeGreaterThanOrEqual(0.75);
+            expect(band.tall).toBeGreaterThanOrEqual(0.6);
           }
         }
       }
     });
   }
+
+  it("makes a phone's map as tall as the band and its buttons, no taller", async () => {
+    const card = await mount(hassOf({ payload: CEILING }));
+    card._cssMapWidth = 333;
+    const grid = card._fittedGrid();
+    const pxPerMm = 333 / (grid.xMax - grid.xMin);
+    const band = bandIn(card, grid);
+    const bandPx = (band.box.yMax - band.box.yMin) * pxPerMm;
+    expect((grid.yMax - grid.yMin) * pxPerMm).toBeCloseTo(bandPx + 2 * 76, 0);
+  });
 
   it("fits the same map turned half a turn, and mirrored turned the other way", async () => {
     const fit = async (rotation: number) => {
@@ -1268,15 +1340,15 @@ describe("the fitted map on High and Ceiling", () => {
     expect(await fit(135)).toEqual(await fit(45));
   });
 
-  it("keeps a turned band within 1.5 after rounding up its height", async () => {
+  it("keeps a turned band and a big zone within twice the map's width", async () => {
     const zone = { shape: "rect", data: { x_min: -7000, x_max: 7000, y_min: -10000, y_max: 8500 } };
     for (const width of [320, 340, 800]) {
       const card = await mount(hassOf({ payload: { ...CEILING, rotation_deg: 90, zones: { "1": zone } } }));
       card._cssMapWidth = width;
       const grid = card._fittedGrid();
       const spanX = grid.xMax - grid.xMin;
-      expect((grid.yMax - grid.yMin) / spanX).toBeLessThanOrEqual(1.5 + 1e-9);
-      expect((grid.yMax - 8500) * (width / spanX)).toBeGreaterThanOrEqual(76 - 1);
+      expect((grid.yMax - grid.yMin) / spanX).toBeLessThanOrEqual(2 + 1e-9);
+      expect((grid.yMax - 10000) * (shownAt(grid, width) / spanX)).toBeGreaterThanOrEqual(76 - 1);
     }
   });
 
@@ -1286,7 +1358,7 @@ describe("the fitted map on High and Ceiling", () => {
     const grid = card._fittedGrid();
     const spanX = grid.xMax - grid.xMin;
     const spanY = grid.yMax - grid.yMin;
-    expect(spanY / spanX).toBeLessThanOrEqual(1.5 + grid.step / spanX);
+    expect(spanY / spanX).toBeLessThanOrEqual(2 + 1e-9);
     expect(spanX).toBeLessThan(20000);
     expect(spanY).toBeLessThan(20000);
   });
@@ -1329,7 +1401,7 @@ describe("the fitted map on High and Ceiling", () => {
     return { card, hass };
   }
 
-  /** CSS px between the band and the map's nearer edge, above or below. */
+  /** CSS px from the band to the map's nearer edge. */
   function clearOfBand(card: any, width = card._fullLayout.mapWidth) {
     const ys = card._footprintMapPoints().map((p: any) => p.y);
     const clear = Math.min(card.yMax - Math.max(...ys), Math.min(...ys) - card.yMin);

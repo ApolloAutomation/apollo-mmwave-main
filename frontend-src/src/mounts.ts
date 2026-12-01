@@ -39,7 +39,7 @@ export const LD2450_ELEVATION_HALF_DEG = 35;
 export const FOOTPRINT_STEPS = 24;
 /** Rows in a coverage zone: 32 points, the limit. */
 export const COVERAGE_ZONE_STEPS = 15;
-/** A coverage zone reaches this far past the wall line. */
+/** A High coverage zone reaches this far past its wall. */
 export const COVERAGE_ZONE_WALL_MARGIN_MM = 50;
 /** An LD2450 ceiling looks straight down. */
 export const CEILING_TILT_DEG = 90;
@@ -82,6 +82,7 @@ export interface Point {
 
 /** An LD2450's High or Ceiling coverage, floor frame. */
 export interface Footprint {
+  /** A mirrored band's is -y_far. */
   y_near: number;
   y_far: number;
   /** Counter-clockwise; a ceiling's reaches y_far both ways. */
@@ -205,7 +206,7 @@ export function footprintHalfWidth(geom: MountGeometry, y: number): number {
 }
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
-/** How close to Y = 0 counts as on the wall line. */
+/** Y this near 0 is on High's wall line. */
 const WALL_LINE_MM = 1e-6;
 
 /** Near and far edge out from the radar's foot. */
@@ -221,12 +222,7 @@ function footprintBand(geom: MountGeometry): { near: number; far: number } {
   return { near: Math.min(near, far), far };
 }
 
-/**
- * Outline up the right side, back down the left. A mirrored mount's
- * runs from its far edge on one side of the radar to its far edge on
- * the other. `steps` is the rows less one; by default FOOTPRINT_STEPS a
- * side.
- */
+/** Up the right side, down the left; mirrored: both sides. */
 export function footprintOutline(geom: MountGeometry, steps?: number): Point[] {
   const { near, far } = footprintBand(geom);
   const low = geom.mirrored ? -far : near;
@@ -239,13 +235,13 @@ export function footprintOutline(geom: MountGeometry, steps?: number): Point[] {
 }
 
 /**
- * The card's coverage zone: the outline, a High mount's wall line pushed
+ * The card's coverage zone: the outline, its wall line pushed
  * COVERAGE_ZONE_WALL_MARGIN_MM away from the room, so someone on the
- * line is inside however the map turns and rounds it. A mirrored mount
- * has no wall line: its zone is the whole band.
+ * line is inside however the map turns and rounds it.
  */
 export function coverageZoneOutline(geom: MountGeometry, steps = COVERAGE_ZONE_STEPS): Point[] {
   const outline = footprintOutline(geom, steps);
+  // A mirrored band has no wall line.
   if (geom.mirrored) return outline;
   const out = -COVERAGE_ZONE_WALL_MARGIN_MM;
   return outline.map((p) => (Math.abs(p.y) <= WALL_LINE_MM ? { x: p.x, y: out } : p));
@@ -255,7 +251,7 @@ export function coverageZoneOutline(geom: MountGeometry, steps = COVERAGE_ZONE_S
 export function footprint(geom: MountGeometry): Footprint | undefined {
   if (geom.dz_mm === null) return undefined;
   const { near, far } = footprintBand(geom);
-  return { y_near: near, y_far: far, outline: footprintOutline(geom) };
+  return { y_near: geom.mirrored ? -far : near, y_far: far, outline: footprintOutline(geom) };
 }
 
 /** The view hold edges use, twin of coverage_for. */
@@ -300,9 +296,9 @@ const wallSide = (a: Point, b: Point) => Math.abs(a.y) <= WALL_LINE_MM && Math.a
 
 /**
  * Distance to the view's edge in mm, 0 outside. A footprint side on
- * Y = 0 is a High mount's wall line, which nobody walks out across: a
- * point on it is inside, a point past it folds back across it, and only
- * the other sides count, as in hold.py. A ceiling's band has none.
+ * Y = 0 is the wall line, which nobody walks out across: a point on it
+ * is inside, a point past it folds back across it, and only the other
+ * sides count, as in hold.py.
  */
 export function coverageEdgeDistanceMm(x: number, yIn: number, coverage: Coverage): number {
   let y = yIn;
@@ -310,11 +306,8 @@ export function coverageEdgeDistanceMm(x: number, yIn: number, coverage: Coverag
     const points = coverage.outline;
     if (points.length < 3) return 0;
     const sides = points.map((a, i) => [a, points[(i + 1) % points.length]] as const);
-    if (sides.some(([a, b]) => wallSide(a, b))) {
-      // Fold onto the room side; flipped outlines lie below.
-      const room = Math.max(...points.map((p) => p.y)) > WALL_LINE_MM;
-      y = room ? Math.abs(y) : -Math.abs(y);
-    }
+    // Fold back onto the room side.
+    if (sides.some(([a, b]) => wallSide(a, b))) y = Math.abs(y);
     const onWall =
       Math.abs(y) <= WALL_LINE_MM &&
       sides.some(([a, b]) => wallSide(a, b) && Math.min(a.x, b.x) <= x && x <= Math.max(a.x, b.x));

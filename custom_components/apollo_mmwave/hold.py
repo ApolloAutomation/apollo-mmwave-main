@@ -183,7 +183,7 @@ class Footprint:
 
     Floor frame: the radar's foot at (0, 0), Y out from the wall. The
     outline is counter-clockwise; y_near and y_far bound the covered band.
-    A ceiling's outline reaches y_far to both sides of the radar.
+    A ceiling's band reaches y_far to both sides: its y_near is -y_far.
     """
 
     y_near: float
@@ -340,7 +340,7 @@ class Occupant:
     def _walking(self) -> bool:
         # Whether this person's last reports show steps of walking. Raw
         # frame: a High or Ceiling floor point blows a still person's
-        # jitter up near the wall line, where Y changes far more than y.
+        # jitter up near Y = 0, where Y changes far more than y.
         seen_t, _map, _floor, here = self.reports[-1]
         before = self._report_by(seen_t - HOLD_ANCHOR_STEP_S)
         if before is None or seen_t - before[0] > HOLD_MOTION_WINDOW_S:
@@ -556,7 +556,7 @@ def folded_edge_distance_mm(
     return max(inside) if inside else min(here, there)
 
 
-# How close to Y = 0 counts as on the wall line.
+# Y this near 0 is on High's wall line.
 _WALL_LINE_MM = 1e-6
 
 
@@ -598,9 +598,8 @@ def coverage_edge_distance_mm(
             return 0.0
         sides = list(zip(outline, (*outline[1:], outline[0]), strict=True))
         if any(_wall_side(start, end) for start, end in sides):
-            # Fold onto the room side; flipped outlines lie below.
-            room = max(point[1] for point in outline) > _WALL_LINE_MM
-            y = abs(y) if room else -abs(y)
+            # Fold back onto the room side.
+            y = abs(y)
         on_wall = abs(y) <= _WALL_LINE_MM and any(
             _wall_side(start, end)
             and min(start[0], end[0]) <= x <= max(start[0], end[0])

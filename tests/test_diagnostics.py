@@ -285,7 +285,7 @@ async def test_an_ld2450_shows_its_mount_and_the_settings_in_use(
     assert mount["flip_room_side_saved"] is True
     assert mount["mirrored"] is True
     assert mount["dz_mm"] == 2100
-    assert mount["footprint"] == {"y_near_mm": 0.0, "y_far_mm": 1470.4}
+    assert mount["footprint"] == {"y_near_mm": -1470.4, "y_far_mm": 1470.4}
     assert "4321" not in json.dumps(mount)
     assert section["zone_store"]["mount"] == "ceiling"
     assert section["zone_store"]["ceiling_height_mm"] == 3100

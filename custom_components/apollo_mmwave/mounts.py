@@ -72,7 +72,7 @@ SOURCE_SAVED = "saved"
 SOURCE_DEFAULT = "default"
 # Manual's top mount limit, X and Y within 4 m.
 LD2460_TOP_RANGE_MM = 4000.0
-# How close to Y = 0 counts as on the wall line.
+# Y this near 0 is on High's wall line.
 WALL_LINE_MM = 1e-6
 # The antenna's own beam, 60 degrees either side, pointed down.
 LD2460_LOOK_DOWN_HALF_DEG = 60.0
@@ -244,7 +244,8 @@ def footprint(geom: MountGeometry) -> Footprint | None:
     if not outline:
         return None
     near, far = _band(geom, float(geom.dz_mm or 0))
-    return Footprint(near, far, outline)
+    # A mirrored band reaches as far the other way.
+    return Footprint(-far if geom.mirrored else near, far, outline)
 
 
 def ceiling_radius_mm(height_mm: float) -> float:

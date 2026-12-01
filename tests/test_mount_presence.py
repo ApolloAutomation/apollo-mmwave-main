@@ -91,7 +91,7 @@ async def test_a_ceiling_zone_on_either_side_takes_the_person(
     await hass.async_block_till_done()
     assert hass.states.get(presence).state == "on"
 
-    # 2.2 m out is past the zone on both sides. Both axes are written.
+    # 2.2 m out: past the zone on both sides.
     _set(hass, 810, round(math.hypot(2200, 1700)))
     await hass.async_block_till_done()
     assert hass.states.get(presence).state == "off"
@@ -114,7 +114,7 @@ async def test_a_zone_saved_before_the_centered_map_still_triggers(
     device, zone = case
     zones = {STORE_ZONES: {1: zone}}
     presence = await _presence(hass, entity_registry, device_id, **zones, **device)
-    # Raw y 1920 to 2080 is 892 to 1198 mm out: 900 to 1200 is 1924 to 2081.
+    # Raw y 1920 to 2080: 892 to 1198 mm out.
     steps = [(2000, "on"), (1900, "off"), (2070, "on"), (2100, "off"), (1930, "on")]
     for index, (raw_y, expected) in enumerate(steps):
         # Both axes are written each time.
@@ -194,12 +194,12 @@ async def test_a_ceiling_hold_measures_the_edge_of_the_side_that_is_inside(
 ) -> None:
     """Deep inside a zone on the twin's side is no walk out of it."""
     _ = init_integration
-    # The zone lies on the far side only: x is free, Y -1150 to -50.
+    # The zone is on the far side only.
     zone = {**_rect(-1150, -50), "hold_s": 30}
     presence = await _presence(
         hass, entity_registry, device_id, **{STORE_ZONES: {1: zone}}, **CEILING
     )
-    # 600 mm out: 550 mm from either edge of the zone.
+    # 600 mm out, 550 mm from either edge.
     _set(hass, 100, round(math.hypot(600, 1700)))
     await hass.async_block_till_done()
     assert hass.states.get(presence).state == "on"

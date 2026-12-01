@@ -493,15 +493,15 @@ const FIT_MARGIN_FRACTION = 0.05;
 // would be shorter still, but the drawing buttons open upward from the bottom
 // edge, up to six buttons tall in polygon mode, and need the height on a phone.
 const FIT_MIN_ASPECT = 0.75;
-// An LD2450 on a ceiling sees a band through the spot under it, about
-// 7 m long and 2.4 m across, which a square map left mostly empty. Its map
-// has the radar at its center and hugs the band, as short as this share of
-// its width, but keeps SHORT_MAP_BUTTONS_PX clear above and below the band
-// for the corner buttons (Expand at the top, the unit, undo and lock row
-// and the zoom row over it at the bottom), so they cover no part of it.
+// A ceiling LD2450's band: radar centered, map hugs it.
 const CEILING_FIT_MIN_ASPECT = 0.3;
-// Taller would hit the phone height cap.
+// The expanded map's tallest shape.
 const CEILING_FIT_MAX_ASPECT = 1.5;
+// The card's map may hug a turned band.
+const CEILING_CARD_MAX_ASPECT = 2;
+// Narrower, the corner buttons would collide.
+const CEILING_CARD_MIN_WIDTH_PX = 300;
+// Kept clear of the band, above and below.
 const SHORT_MAP_BUTTONS_PX = 76;
 // A fitted edge within this many mm of a grid step stays on that step. The
 // card saves zones in whole mm, rounded from a point clamped to the map, and a
@@ -1784,8 +1784,8 @@ export class ZoneMapCard extends HTMLElement {
     const floor = floorPoint(geom, x, y);
     const turn = this.coneAngleDeg || 0;
     if (!geom.mirrored) return [{ ...rotateToMap(floor.x, floor.y, turn), twin: false }];
-    // Centers closer than a dot's radius are one dot.
-    const merge = this.pxPerY > 0 ? this._dotRadius() / 2 / this.pxPerY : 0;
+    // Dots that would overlap are one dot.
+    const merge = this.pxPerY > 0 ? this._dotRadius() / this.pxPerY : 0;
     return mirroredDots(floor, merge).map((dot) => ({
       ...rotateToMap(dot.x, dot.y, turn),
       twin: dot.twin,
@@ -3102,10 +3102,8 @@ export class ZoneMapCard extends HTMLElement {
    * A dot is a filled core with a soft halo, so it reads over a lit zone; a
    * target presence ignores (`hollow`) is a grey ring with a grey number
    * instead, the number outlined in the canvas color: the ring has no fill,
-   * and the target's own grey trail runs under it. A ceiling LD2450's
-   * mirror dot (`twin`) is the same size with a dashed rim and a pale core,
-   * so the pair reads as one person at one of two places. The radius is
-   * _dotRadius().
+   * and the target's own grey trail runs under it. A `twin` has a dashed
+   * rim and a pale core. The radius is _dotRadius().
    */
   drawCurrentPosition(
     x,
@@ -3994,9 +3992,10 @@ export class ZoneMapCard extends HTMLElement {
     const toNear = out - print.y_near;
     const toEdge = Math.max(0, Math.min(toFar, toSide, mode === 'high' ? toNear : Infinity));
     const atEdge = toFar <= band || toSide <= band || (mode === 'high' && toNear <= band);
-    this._test.last = { d: out, at: this._now(), atEdge };
+    // A band counts from under the radar.
+    const d = mode === 'band' ? Math.hypot(floor.x, floor.y) : out;
+    this._test.last = { d, at: this._now(), atEdge };
     if (mode === 'band') {
-      const d = Math.hypot(floor.x, floor.y);
       if (d <= TEST_CENTER_MM) return { kind: 'center', text: TEST_CENTER };
       if (toFar <= band && toFar <= toSide) return { kind: 'edge', text: testBandEdge(fmt(print.y_far)) };
       if (toSide <= band) return { kind: 'end', text: TEST_BAND_END };
@@ -4984,11 +4983,14 @@ export class ZoneMapCard extends HTMLElement {
     this._infoUnits = this._targetUnitsText();
     // How to draw is said in the zone editor, for the mode in use.
     const expand = this._canExpand() && !this._fullWindow ? `. ${EXPAND_HINT}` : '';
+    // A ceiling band's caption: its sentence is above.
+    const band = this._mountInfo().geom.mirrored && !!this._footprint();
+    const range = band ? this._rangeLabelText() : `Radar range: ${this._rangeText()}`;
     host.textContent =
       `Grid units: ${this._unitLabel(this._displayUnit())}` +
       ` (X: ${value(this.xMin)}..${value(this.xMax)}, Y: ${value(this.yMin)}..${value(this.yMax)}).` +
       this._infoUnits +
-      ` Radar range: ${this._rangeText()}${expand}`;
+      ` ${range}${expand}`;
   }
 
   /**
@@ -5770,8 +5772,7 @@ export class ZoneMapCard extends HTMLElement {
   /**
    * The box around the radar and its footprint, grown by `grow`, with a
    * margin on every side so the radar and the footprint are not on the
-   * edge. A ceiling band, which has the radar in its middle, gets the
-   * margin alone.
+   * edge. A ceiling band gets the margin alone.
    */
   _footprintBox(grow) {
     const box = { xMin: 0, xMax: 0, yMin: 0, yMax: 0 };
@@ -5792,20 +5793,33 @@ export class ZoneMapCard extends HTMLElement {
     const cap = this._fitCapPx();
     this._fitWidthSeen = room;
     this._fitCapSeen = cap;
-    // The height cap narrows a tall map below the room.
-    let shown = room;
-    let fitted = this._bandFitAt(needed, rounded, step, shown);
-    for (let pass = 0; pass < 4; pass += 1) {
-      const ratio = (fitted.yMax - fitted.yMin) / (fitted.xMax - fitted.xMin);
-      const capped = Math.min(room, cap / ratio);
-      if (!(capped < shown - 0.5)) break;
-      shown = capped;
-      fitted = this._bandFitAt(needed, rounded, step, shown);
-    }
-    return fitted;
+    // Expanded: whole steps, so the split settles.
+    if (this._fullWindow) return this._bandFitAt(needed, rounded, step, room);
+    return this._bandFitCard(needed, rounded, step, room, cap);
   }
 
-  /** _bandFit for a map shown `widthPx` wide. */
+  /** The card's fit: the band, the buttons, nothing more. */
+  _bandFitCard(needed, rounded, step, room, cap) {
+    // Above and below; capped at tiny widths.
+    const buttons = 2 * Math.min(SHORT_MAP_BUTTONS_PX, (room * CEILING_CARD_MAX_ASPECT) / 4);
+    const tall = Math.max(1, needed);
+    const least = Math.min(room, CEILING_CARD_MIN_WIDTH_PX);
+    let half = rounded.xMax;
+    let shown = room;
+    for (let pass = 0; pass < 200; pass += 1) {
+      // A capped map narrows to hug a turned band.
+      shown = Math.min(room, ((cap - buttons) * 2 * half) / tall);
+      const aspect = tall / (2 * half) + buttons / shown;
+      if (shown >= least && aspect <= CEILING_CARD_MAX_ASPECT + 1e-9) break;
+      half += step;
+    }
+    const mmPerPx = (2 * half) / shown;
+    const floor = Math.min(MAP_MIN_HEIGHT_PX, CEILING_CARD_MAX_ASPECT * shown);
+    const height = Math.ceil(Math.max(needed + buttons * mmPerPx, floor * mmPerPx));
+    return { xMin: -half, xMax: half, yMin: -height / 2, yMax: height / 2 };
+  }
+
+  /** The expanded fit, `widthPx` wide, on whole steps. */
   _bandFitAt(needed, rounded, step, widthPx) {
     // Above and below; capped at tiny widths.
     const buttons = 2 * Math.min(SHORT_MAP_BUTTONS_PX / widthPx, CEILING_FIT_MAX_ASPECT / 4);
@@ -5852,7 +5866,7 @@ export class ZoneMapCard extends HTMLElement {
     return Math.max(MAP_MIN_HEIGHT_PX, screen - MAP_HEIGHT_ROOM_PX);
   }
 
-  /** Refit a ceiling band when its width or height cap changed. */
+  /** Refit a ceiling band when its room changed. */
   _refitForWidth() {
     if (!this._fitWidthSeen) return false;
     if (this._fitWidthPx() === this._fitWidthSeen && this._fitCapPx() === this._fitCapSeen) return false;
@@ -8520,8 +8534,8 @@ export class ZoneMapCard extends HTMLElement {
    * slot with a position then, in the map frame through today's rotation
    * (the flip comes with valueToPixels), whether one of today's ignore zones
    * holds it (history can be older than they are), its trail, and the detect
-   * zones its dot lights, by their current shapes. On a ceiling LD2450 either
-   * of its two places counts, as for presence. null without an answer.
+   * zones its dot lights, by their current shapes. On a ceiling LD2450
+   * either place counts. null without an answer.
    */
   _replayFrame() {
     const { series, t } = this._history;
@@ -8532,10 +8546,9 @@ export class ZoneMapCard extends HTMLElement {
     series.slots.forEach((slotSeries, slot) => {
       const p = positionAt(slotSeries, t);
       if (!p) return;
-      const m = this._toMap(p.x, p.y);
       const places = this._places(p.x, p.y);
       const ignored = this._targetIgnored(p.x, p.y);
-      items.push({ slot, m, raw: p, ignored, trail: trailAt(slotSeries, t, TRAIL_MS) });
+      items.push({ slot, raw: p, ignored, trail: trailAt(slotSeries, t, TRAIL_MS) });
       // Presence drops a target inside an ignore zone, so it lights nothing.
       if (ignored) return;
       detectZones.forEach((zone) => {
@@ -8752,15 +8765,18 @@ export class ZoneMapCard extends HTMLElement {
    * point that starts a new run (`brk`: its target had vanished) joins none
    * before it, and a silence over TRAIL_GAP_MS breaks it too, counted from
    * the last write merged into the point before (`tLast`), so a target that
-   * vanished and came back elsewhere is not joined to where it was. `twin`
-   * draws it on a ceiling LD2450's other side, dashed like the twin dot.
+   * vanished and came back elsewhere is not joined to where it was.
+   * `twin` draws the other side's, dashed.
    */
   _drawTrail(ctx, points, now, color, twin = false) {
     const scale = this._frameScale || 1;
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineCap = 'round';
+    // Round caps would close a twin's gaps.
+    ctx.lineCap = twin ? 'butt' : 'round';
     if (twin) ctx.setLineDash([4 * scale, 6 * scale]);
+    // The dashes run on across segments.
+    let run = 0;
     let previous = null;
     points.forEach(({ t, tLast, x, y, brk }) => {
       const places = twin ? this._places(x, y) : null;
@@ -8774,10 +8790,14 @@ export class ZoneMapCard extends HTMLElement {
         const f = Math.max(0.08, 1 - (now - t) / TRAIL_MS);
         ctx.globalAlpha = 0.6 * f;
         ctx.lineWidth = scale * (1.5 + 2.5 * f);
+        if (twin) ctx.lineDashOffset = run;
         ctx.beginPath();
         ctx.moveTo(previous.x, previous.y);
         ctx.lineTo(point.x, point.y);
         ctx.stroke();
+        run += Math.hypot(point.x - previous.x, point.y - previous.y);
+      } else {
+        run = 0;
       }
       previous = point;
     });
@@ -10143,8 +10163,8 @@ export class ZoneMapCard extends HTMLElement {
    * width every px size in the card (labels, lines, dots, the grid's 40 px
    * spacing) was made for. A YAML grid keeps the square 800 px it always
    * had. A fitted grid gets the grid's own shape (_shapeFit keeps it
-   * between FIT_MIN_ASPECT and square, _bandFit a ceiling band between
-   * CEILING_FIT_MIN_ASPECT and CEILING_FIT_MAX_ASPECT), and the container takes the same
+   * between FIT_MIN_ASPECT and square, _bandFit a ceiling band within
+   * twice its width), and the container takes the same
    * aspect ratio, so a meter is as long across as it is down and the cone
    * is not stretched. The aspect is the shape at 800 px, never what a
    * rounded store size makes of it, so it cannot move the layout that sizes

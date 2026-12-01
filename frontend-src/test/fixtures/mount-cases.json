@@ -1609,7 +1609,7 @@
     "mirrored": true
    },
    "expect": {
-    "y_near": 0.0,
+    "y_near": -980.3,
     "y_far": 980.3,
     "widths": [
      [
@@ -1644,7 +1644,7 @@
     "mirrored": true
    },
    "expect": {
-    "y_near": 0.0,
+    "y_near": -1190.4,
     "y_far": 1190.4,
     "widths": [
      [
@@ -1679,7 +1679,7 @@
     "mirrored": true
    },
    "expect": {
-    "y_near": 0.0,
+    "y_near": -1400.4,
     "y_far": 1400.4,
     "widths": [
      [
@@ -1714,7 +1714,7 @@
     "mirrored": true
    },
    "expect": {
-    "y_near": 0.0,
+    "y_near": -1190.4,
     "y_far": 1190.4,
     "widths": [
      [
